@@ -1,0 +1,214 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/schibsted-grotesk/wght.css";
+@import "@fontsource-variable/martian-mono/standard.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Cyanotype: Prussian-blue ink on cool paper (light), pale cyan on blue-black (dark).
+   Yellow is reserved for "what you searched". Verdict colors appear only on verdicts. */
+:root {
+  --background: #f3f7fa;
+  --foreground: #0c182a;
+  --card: #fbfdff;
+  --card-foreground: #0c182a;
+  --popover: #fbfdff;
+  --popover-foreground: #0c182a;
+  --muted: #e8eef2;
+  --muted-foreground: #4d5969;
+  --border: #d4dce2;
+  --input: #7d8792;
+  --primary: #0b3a7a;
+  --primary-foreground: #f6f9fb;
+  --secondary: #e8eef2;
+  --secondary-foreground: #0c182a;
+  --accent: #dceaf4;
+  --accent-foreground: #0c182a;
+  --destructive: #c1291b;
+  --ring: #3072c1;
+
+  --verdict-unspent: #006c4d;
+  --verdict-moved: #c1291b;
+  --verdict-unverified: #875800;
+  --verdict-borderline: #734b84;
+
+  --plot-patoshi: #03397f;
+  --plot-other: #7a8189;
+  --plot-borderline: #9252ad;
+  --plot-highlight: #f2d935;
+  --plot-highlight-ink: #0c182a;
+  --plot-grid: #d4dce2;
+
+  --radius: 0.625rem;
+  --shadow-float: 0 1px 2px rgb(12 24 42 / 0.06), 0 12px 32px -8px rgb(12 24 42 / 0.18);
+  --shadow-sheet: 0 0 0 1px rgb(12 24 42 / 0.06), -24px 0 48px -16px rgb(12 24 42 / 0.2);
+}
+
+.dark {
+  --background: #070e1a;
+  --foreground: #e4edf2;
+  --card: #0e1725;
+  --card-foreground: #e4edf2;
+  --popover: #0e1725;
+  --popover-foreground: #e4edf2;
+  --muted: #17212f;
+  --muted-foreground: #96a7b7;
+  --border: #242e3d;
+  --input: #5e6a7a;
+  --primary: #74d3f3;
+  --primary-foreground: #07101c;
+  --secondary: #17212f;
+  --secondary-foreground: #e4edf2;
+  --accent: #192a3f;
+  --accent-foreground: #e4edf2;
+  --destructive: #ff8068;
+  --ring: #74d3f3;
+
+  --verdict-unspent: #73d4ac;
+  --verdict-moved: #ff8068;
+  --verdict-unverified: #e8be62;
+  --verdict-borderline: #cba8db;
+
+  --plot-patoshi: #6addf7;
+  --plot-other: #69737d;
+  --plot-borderline: #c793df;
+  --plot-highlight: #f5e141;
+  --plot-highlight-ink: #f5e141;
+  --plot-grid: #242e3d;
+
+  --shadow-float: 0 0 0 1px rgb(228 237 242 / 0.08), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  --shadow-sheet: 0 0 0 1px rgb(228 237 242 / 0.08), -24px 0 48px -16px rgb(0 0 0 / 0.7);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-ring: var(--ring);
+  --color-unspent: var(--verdict-unspent);
+  --color-moved: var(--verdict-moved);
+  --color-unverified: var(--verdict-unverified);
+  --color-borderline: var(--verdict-borderline);
+  --color-plot-patoshi: var(--plot-patoshi);
+  --color-plot-other: var(--plot-other);
+  --color-plot-borderline: var(--plot-borderline);
+  --color-highlight: var(--plot-highlight);
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: "Martian Mono Variable", ui-monospace, monospace;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --shadow-float: var(--shadow-float);
+  --shadow-sheet: var(--shadow-sheet);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans antialiased;
+    font-size: 15px;
+    line-height: 24px;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Type roles from the design spec. Labels stay sentence case on purpose. */
+@layer components {
+  .t-verdict {
+    font-size: 44px;
+    line-height: 48px;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+  .t-title {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .t-heading {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+  .t-small {
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 450;
+  }
+  .t-label {
+    font-size: 12.5px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .t-data {
+    font-family: var(--font-mono);
+    font-stretch: 85%;
+    font-size: 13px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  .t-hash {
+    font-family: var(--font-mono);
+    font-stretch: 80%;
+    font-size: 12.5px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  .t-figure {
+    font-family: var(--font-mono);
+    font-stretch: 80%;
+    font-size: 20px;
+    line-height: 24px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  @media (max-width: 767px) {
+    .t-verdict {
+      font-size: 34px;
+      line-height: 38px;
+    }
+    .t-title {
+      font-size: 20px;
+      line-height: 26px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}

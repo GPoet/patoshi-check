@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { buildDataset, SENSITIVITY_GRID, type DatasetRow } from "../src/patoshi/dataset.js";
 import { PARAMS, classify } from "../src/patoshi/classify.js";
 import { verifyBlocks, type VerifiedBlock } from "./verify-blocks.js";
+import { writeSiteData } from "./site-data.js";
 
 const OUT_DIR = process.env.OUT_DIR ?? "dataset";
 const LERNER_BENCHMARK = { heightBelow: 13_200, patoshiBlocks: 10_025, source: "https://bitslog.com/2020/08/22/the-patoshi-mining-machine/" };
@@ -97,6 +98,9 @@ async function main() {
     `${OUT_DIR}/SHA256SUMS`,
     `${sha256(csvText)}  patoshi-blocks.csv\n${sha256(summaryText)}  summary.json\n`,
   );
+  mkdirSync("data/derived", { recursive: true });
+  writeFileSync("data/derived/blocks.jsonl", blocks.map((b) => JSON.stringify(b)).join("\n") + "\n");
+  writeSiteData(process.env.SITE_DATA_DIR ?? "site/public/data", blocks, rows, summary, { dev: false });
   console.log(JSON.stringify({ ...summary, params: undefined, sensitivityGrid: undefined }, null, 2));
 }
 

@@ -36,7 +36,17 @@ function loadDoneHeights(path: string): Set<number> {
 }
 
 async function getJson(url: string, attempt = 0): Promise<unknown> {
-  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  } catch (e) {
+    // dropped sockets, DNS blips: retry with the same backoff as 429/5xx
+    if (attempt >= 8) throw e;
+    const wait = Math.min(60_000, 1_000 * 2 ** attempt);
+    console.warn(`  network error on ${url} (${(e as Error).message}), retry in ${wait}ms`);
+    await new Promise((r) => setTimeout(r, wait));
+    return getJson(url, attempt + 1);
+  }
   if (res.status === 429 || res.status >= 500) {
     if (attempt >= 8) throw new Error(`${url} -> ${res.status} after ${attempt} retries`);
     const wait = Math.min(60_000, 1_000 * 2 ** attempt);

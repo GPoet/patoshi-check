@@ -8,10 +8,12 @@ export interface RawTx {
 }
 
 class Reader {
-  constructor(
-    private b: Uint8Array,
-    public pos = 0,
-  ) {}
+  private b: Uint8Array;
+  pos: number;
+  constructor(b: Uint8Array, pos = 0) {
+    this.b = b;
+    this.pos = pos;
+  }
   take(n: number): Uint8Array {
     if (this.pos + n > this.b.length) throw new Error(`truncated block at ${this.pos}+${n}`);
     const out = this.b.subarray(this.pos, this.pos + n);

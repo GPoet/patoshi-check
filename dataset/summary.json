@@ -1,0 +1,112 @@
+{
+  "datasetVersion": 1,
+  "verifiedRange": {
+    "from": 0,
+    "to": 69999,
+    "tipHash": "0000000000148103755250c0f2eb36ae9663441970c3169e7a14651fec568e96"
+  },
+  "verification": "Every header: genesis link, prev-hash linkage, difficulty retargets and proof of work recomputed locally. Every coinbase: txid matched to the header merkle root.",
+  "counts": {
+    "attributed": 21625,
+    "high": 17854,
+    "medium": 3550,
+    "low": 221,
+    "borderline": 3198
+  },
+  "btc": {
+    "attributed": 1081252.49,
+    "high": 892702.27
+  },
+  "lastAttributedHeight": 54264,
+  "benchmark": {
+    "heightBelow": 13200,
+    "patoshiBlocks": 10025,
+    "source": "https://bitslog.com/2020/08/22/the-patoshi-mining-machine/",
+    "ours": 10020
+  },
+  "chanceCalibration": {
+    "nonceOnly": 10207,
+    "expectedByChance": 9254,
+    "excess": 953
+  },
+  "params": {
+    "maxGapHeights": 60,
+    "tolAbs": 12,
+    "tolRel": 0.75,
+    "initMaxStepPerHeight": 40,
+    "rateAlpha": 0.3,
+    "minTrackLength": 15,
+    "minRatePerHeight": 1.5,
+    "maxBracketSpan": 8,
+    "shortTrackMinLength": 8,
+    "shortTrackMinDensity": 0.5,
+    "axis": "time",
+    "firstLinkMaxSpan": 8,
+    "subrangeMinShare": 0.1,
+    "subrangeProfileMinTrack": 20,
+    "eraWindowHeights": 2000,
+    "pass2MaxGapHeights": 240,
+    "pass2MinTrackLength": 10
+  },
+  "sensitivityGrid": [
+    {},
+    {
+      "minTrackLength": 8
+    },
+    {
+      "minTrackLength": 25
+    },
+    {
+      "minRatePerHeight": 1
+    },
+    {
+      "minRatePerHeight": 2
+    },
+    {
+      "tolRel": 0.5
+    },
+    {
+      "tolRel": 1
+    },
+    {
+      "tolAbs": 6
+    },
+    {
+      "tolAbs": 20
+    },
+    {
+      "maxGapHeights": 30
+    },
+    {
+      "maxGapHeights": 120
+    },
+    {
+      "maxBracketSpan": 4
+    },
+    {
+      "maxBracketSpan": 16
+    },
+    {
+      "shortTrackMinDensity": 0.35
+    },
+    {
+      "shortTrackMinDensity": 0.7
+    },
+    {
+      "axis": "height"
+    },
+    {
+      "subrangeMinShare": 0.05
+    },
+    {
+      "subrangeMinShare": 0.15
+    },
+    {
+      "pass2MaxGapHeights": 120
+    },
+    {
+      "pass2MaxGapHeights": 480
+    }
+  ],
+  "csvSha256": "d3ce8e5f8bcd253a46514a4ac5652d84c9567494f4a3e017058e09be758f0f03"
+}

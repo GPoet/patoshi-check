@@ -36,25 +36,67 @@ export interface VerifiedBlock {
   valueSats: number;
   pubkey: string | null;
   displayAddress: string | null;
-  coinbaseVerifiedBy: "rebuilt-tx" | "raw-block-blockstream";
+  coinbaseVerifiedBy: "rebuilt-tx" | "raw-block";
+}
+
+/** GET with backoff on 429/5xx and network errors; throws after 9 attempts. */
+async function fetchRetry(url: string, attempts = 9): Promise<Response> {
+  let last = "network error";
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const res = await fetch(url, { headers: { "User-Agent": "patoshi-check/0.1" } });
+      if (res.ok) return res;
+      last = String(res.status);
+      if (res.status !== 429 && res.status < 500) break;
+    } catch (e) {
+      last = (e as Error).message;
+    }
+    await new Promise((r) => setTimeout(r, Math.min(60_000, 1_000 * 2 ** attempt)));
+  }
+  throw new Error(`${url}: ${last}`);
 }
 
 async function rawBlock(height: number, hash: string): Promise<string> {
   const path = `${RAW_DIR}/${height}.hex`;
   if (existsSync(path)) return readFileSync(path, "utf8").trim();
-  const res = await fetch(`${BLOCKSTREAM}/block/${hash}/raw`, { headers: { "User-Agent": "patoshi-check/0.1" } });
-  if (!res.ok) throw new Error(`blockstream raw block ${height}: ${res.status}`);
+  const res = await fetchRetry(`${BLOCKSTREAM}/block/${hash}/raw`);
   const hex = Buffer.from(await res.arrayBuffer()).toString("hex");
   writeFileSync(path, hex);
   return hex;
 }
 
-/** Cross-check the verified tip against a second, independent source. */
-async function crossCheckTip(height: number, hash: string): Promise<void> {
-  const res = await fetch(`${BLOCKSTREAM}/block-height/${height}`, { headers: { "User-Agent": "patoshi-check/0.1" } });
-  if (!res.ok) throw new Error(`blockstream block-height ${height}: ${res.status}`);
-  const theirs = (await res.text()).trim();
-  if (theirs !== hash) throw new Error(`tip ${height}: ours ${hash} != blockstream ${theirs}`);
+/**
+ * Cross-check the verified tip against an independent source (not mempool.space,
+ * which supplied the headers). Any one agreeing source suffices; a disagreeing
+ * one fails the build.
+ */
+const TIP_SOURCES: { name: string; get: (h: number) => Promise<string> }[] = [
+  { name: "Blockstream", get: async (h) => (await (await fetchRetry(`${BLOCKSTREAM}/block-height/${h}`, 3)).text()).trim() },
+  {
+    name: "blockchain.com",
+    get: async (h) => {
+      const res = await fetchRetry(`https://blockchain.info/block-height/${h}?format=json`, 3);
+      const main = ((await res.json()) as { blocks: { hash: string; main_chain: boolean }[] }).blocks.filter((b) => b.main_chain);
+      if (main.length !== 1) throw new Error(`expected one main-chain block, got ${main.length}`);
+      return main[0].hash;
+    },
+  },
+];
+
+async function crossCheckTip(height: number, hash: string): Promise<string> {
+  const errors: string[] = [];
+  for (const src of TIP_SOURCES) {
+    let theirs: string;
+    try {
+      theirs = await src.get(height);
+    } catch (e) {
+      errors.push(`${src.name}: ${(e as Error).message}`);
+      continue;
+    }
+    if (theirs !== hash) throw new Error(`tip ${height}: ours ${hash} != ${src.name} ${theirs}`);
+    return src.name;
+  }
+  throw new Error(`tip ${height}: no independent source answered (${errors.join("; ")})`);
 }
 
 /**
@@ -84,8 +126,8 @@ export async function verifyBlocks(inPath: string = IN): Promise<VerifiedBlock[]
     if (headers[h].hash !== r.id) throw new Error(`height ${h}: API id ${r.id} != recomputed ${headers[h].hash}`);
   });
   verifyChain(headers);
-  await crossCheckTip(max, headers[max].hash);
-  console.log(`chain verified: heights 0..${max}, checkpoints ok, tip ${headers[max].hash} matches Blockstream`);
+  const tipSource = await crossCheckTip(max, headers[max].hash);
+  console.log(`chain verified: heights 0..${max}, checkpoints ok, tip ${headers[max].hash} matches ${tipSource}`);
 
   const out: VerifiedBlock[] = [];
   let rawFetched = 0;
@@ -125,7 +167,7 @@ export async function verifyBlocks(inPath: string = IN): Promise<VerifiedBlock[]
       txid = cb.txid;
       scriptSig = cb.inputs[0].scriptSig;
       txCount = blk.txs.length;
-      verifiedBy = "raw-block-blockstream";
+      verifiedBy = "raw-block";
     }
 
     const pubkey = pubkeyFromP2pk(outputScript);
@@ -146,7 +188,7 @@ export async function verifyBlocks(inPath: string = IN): Promise<VerifiedBlock[]
     });
   }
 
-  console.log(`coinbases verified: ${out.length} (${rawFetched} via raw blocks from Blockstream)`);
+  console.log(`coinbases verified: ${out.length} (${rawFetched} via raw blocks)`);
   return out;
 }
 

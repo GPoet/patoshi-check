@@ -1,0 +1,95 @@
+# How this tool attributes blocks to the "Patoshi" miner
+
+This page explains exactly how we decide whether an early Bitcoin block belongs to the Patoshi pattern, and how we check whether its coins have moved. Everything here is reproducible from public chain data with the code in this repository.
+
+## What "Patoshi" means, and what it does not
+
+In 2013 Sergio Demian Lerner found that a large share of Bitcoin's earliest blocks were mined by one entity whose mining software left two fingerprints in the block data. That entity is widely believed to be Satoshi Nakamoto. The evidence is strong, but it is circumstantial: the pattern identifies one miner, not a person.
+
+So this tool never says "Satoshi moved coins". It says "a coinbase output from a Patoshi-pattern block was spent".
+
+## Step 1: we do not trust the data source
+
+Block data comes from public APIs (mempool.space, with raw blocks from mempool.space or Blockstream). None of it is taken on trust. For every block from 0 to the end of our range we:
+
+1. Recompute the block hash from the raw 80-byte header.
+2. Check that each block points to the previous one, back to the genesis block.
+3. Check the difficulty target at every block, including each 2016-block retarget, and check the proof of work against it.
+4. Check the chain against checkpoints hard-coded in Bitcoin Core (blocks 11,111 and 33,333), so a fabricated low-difficulty chain cannot pass.
+5. Check the final block hash against a second, independent source (Blockstream).
+6. Check each block's coinbase transaction against the header's merkle root. For single-transaction blocks we rebuild the coinbase transaction and hash it. For larger blocks we parse the raw block and recompute the whole merkle tree.
+
+If any check fails, the build stops. Nothing is published from unverified data.
+
+## Step 2: the two fingerprints
+
+**Nonce.** The lowest byte of the header nonce (read little-endian) in Patoshi blocks falls in 0 to 9 or 19 to 58. Lerner showed these are five subranges ([0..9], [19..28], [29..38], [39..48], [49..58]) scanned in parallel. Other miners' nonces are spread evenly over all 256 values.
+
+**ExtraNonce.** The coinbase of every early block carries a counter, the ExtraNonce. In Patoshi's software it never reset between blocks and climbed far faster than the miner's block count, resetting only when the software restarted. Plotted against time, Patoshi's counter forms steep, nearly straight runs that no other miner produced.
+
+The nonce alone is not enough: about one in five blocks from other miners lands in the Patoshi nonce range by chance. The ExtraNonce runs are what separate the two.
+
+## Step 3: the classifier
+
+Lerner never published code or a block list, so we wrote our own and publish it here (`src/patoshi/classify.ts`).
+
+1. **Tracking.** We link blocks whose nonce is in range into runs of increasing ExtraNonce. Each next value is predicted from the run's recent rate over time. Time works better than block height, because the counter advances with hashing time and early 2009 had very uneven gaps between blocks.
+2. **Patoshi runs.** A run counts as Patoshi if it climbs at least 1.5 per block height and has at least 15 members, or at least 8 members filling at least half the heights it spans. Other miners' chance nonce matches cannot form such dense, steep runs.
+3. **Other miners' lines.** We also trace other miners' slower counters over all their blocks. Where a Patoshi run crosses another miner's line, a block that sits on both is ambiguous, and we leave it unattributed.
+4. **Subranges.** After about block 18,000, Patoshi switched off some of the five nonce subranges, ending with two. Lerner wrote that Patoshi "starts reducing his hashrate by removing parts of the nonce range scanned", and our data shows each step. A run's members must fall in the subranges that run actually uses. A second, looser pass recovers sparse later runs, but only from subranges active in that era.
+5. **Gap-fill.** A block whose ExtraNonce falls exactly between two neighbouring members of a Patoshi run, within 8 blocks, is on that run.
+
+## Tiers and confidence
+
+| Label | Meaning | Counted as Patoshi? |
+|---|---|---|
+| A, high | Both fingerprints, stable under every parameter variant | Yes |
+| A, medium / low | Both fingerprints, but some parameter variants disagree | Yes, with the confidence shown |
+| Borderline | Nonce in range but no run confirms it, or on a run with the nonce outside the range | No |
+| None | Neither fingerprint | No |
+
+**Stability.** We classify the whole chain under 20 parameter variants, nudging each setting up and down. A block's stability is the share of variants that attribute it.
+
+## How we checked the classifier
+
+- **Lerner's count.** Lerner re-mined the first 13,200 blocks and found 10,025 Patoshi blocks. We find 10,020.
+- **Lerner's totals.** Lerner estimates about 22,000 blocks and about 1.1 million BTC. We attribute 21,625 blocks and 1,081,252 BTC (17,854 blocks and 892,702 BTC at high confidence). The last attributed block is 54,264.
+- **Known blocks.** Block 9 is attributed: its coinbase is the coin Satoshi sent to Hal Finney in block 170. Block 78, which Hal Finney said he mined himself, is not.
+- **Chance check.** Blocks with an in-range nonce that no run confirms should match the number expected from other miners by chance. We measure that number from the switched-off subranges and from blocks outside the range.
+
+## Results (dataset version 1)
+
+| | |
+|---|---|
+| Blocks verified | 0 to 69,999 |
+| Patoshi blocks attributed | 21,625 (high 17,854, medium 3,550, low 221) |
+| BTC attributed | 1,081,252.49 |
+| Borderline blocks (shown, not counted) | 3,198 |
+| Last attributed block | 54,264 |
+
+The full list is in `dataset/patoshi-blocks.csv`, with its SHA-256 in `dataset/SHA256SUMS`.
+
+## Known limits
+
+- **January 2009.** In the first few thousand blocks Satoshi restarted the software every few dozen blocks. Several short counters interleave, and about 50 likely-Patoshi blocks are left as borderline.
+- **Later eras.** From about block 26,000 Patoshi mined roughly one block in ten, and runs are sparse. We estimate about 550 Patoshi blocks after block 26,000 are left as borderline.
+
+Both limits fail in the safe direction: the tool says "nonce matches the Patoshi pattern, not confirmed", never "Satoshi's".
+
+## Did it move?
+
+For any coinbase output, the tool asks mempool.space and Blockstream whether it has been spent, and answers only when both agree:
+
+- **Unspent:** both sources say so, as of the block height shown.
+- **Spent:** both sources name the same spending transaction.
+- **Unverified:** a source failed, or the sources disagree. We never fall back to one source.
+- **Unspendable:** the genesis block's coinbase can never be spent.
+
+**Coins sent to an address are not movement.** Explorers show early coinbase outputs (which pay a raw public key) under a derived "1..." address. Anyone can send coins to that address, and people do, especially to the genesis address. Those are new deposits. Only a spend of the original coinbase output means the early coins moved.
+
+## Sources
+
+- Sergio Demian Lerner, [The Well Deserved Fortune of Satoshi Nakamoto](https://bitslog.com/2013/04/17/the-well-deserved-fortune-of-satoshi-nakamoto/) (2013)
+- Sergio Demian Lerner, [Satoshi's Fortune: a more accurate figure](https://bitslog.com/2013/04/24/satoshi-s-fortune-a-more-accurate-figure/) (2013)
+- Sergio Demian Lerner, [The Return of the Deniers and the Revenge of Patoshi](https://bitslog.com/2019/04/16/the-return-of-the-deniers-and-the-revenge-of-patoshi/) (2019)
+- Sergio Demian Lerner, [The Patoshi Mining Machine](https://bitslog.com/2020/08/22/the-patoshi-mining-machine/) (2020)
