@@ -1,7 +1,7 @@
 /** Pure layout math for the fingerprint plot, shared by drawing and hit-testing. */
 export const MARGIN = { left: 56, right: 16, top: 16, bottom: 36 };
 export const MARGIN_MOBILE_LEFT = 40;
-export const ZERO_ROW_GAP = 8;
+export const ZERO_ROW_GAP = 18;
 export const MIN_WINDOW = 50;
 
 export interface Frame {
@@ -25,10 +25,12 @@ export function yOf(f: Frame, en: number): number {
   return MARGIN.top + (1 - Math.log10(en) / Math.log10(f.yMax)) * plotH(f);
 }
 
+/** Top of the y axis: just above the data maximum on a 1-2-5 step, so no band is left empty. */
 export function niceYMax(values: (number | null)[]): number {
   let m = 1;
   for (const v of values) if (v !== null && v > m) m = v;
-  return 10 ** Math.ceil(Math.log10(m));
+  const mag = 10 ** Math.floor(Math.log10(m));
+  return ([1, 2, 5, 10].map((k) => k * mag).find((s) => s >= m * 1.05) ?? 10 * mag);
 }
 
 /** 6-8 round ticks across [x0, x1]. */

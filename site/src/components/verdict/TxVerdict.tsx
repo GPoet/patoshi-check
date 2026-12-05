@@ -16,7 +16,7 @@ export function TxVerdict({ txid, onPick }: { txid: string; onPick: (h: number) 
       <>
         <VerdictLine state="unverified">Could not verify.</VerdictLine>
         <Body>
-          {live.state === "error" ? live.message : "Transaction not found by either source. Check the ID, or try again if it was broadcast moments ago."}
+          {live.state === "error" || !r ? "Our data sources are busy right now. Please check back in a few minutes." : r.reason}
         </Body>
       </>
     );
@@ -43,7 +43,7 @@ export function TxVerdict({ txid, onPick }: { txid: string; onPick: (h: number) 
             ? confirmedAt
               ? `Confirmed in block ${fmtInt(confirmedAt)}.`
               : "Not yet confirmed in a block."
-            : "The two sources do not yet agree on this spend. Treat it as unknown until both do."}
+            : "Our data sources don't agree on this yet. Please check back in a few minutes."}
         </Body>
         <ul className="mt-4 divide-y border-y">
           {r.patoshiInputs.map((i) => (
@@ -66,7 +66,7 @@ export function TxVerdict({ txid, onPick }: { txid: string; onPick: (h: number) 
       <dl className="mt-6 border-t pt-2">
         <HashFact label="Transaction" value={txid} href={`https://mempool.space/tx/${txid}`} />
       </dl>
-      {r?.source && <p className="t-small mt-2 text-muted-foreground">Transaction bytes from {r.source}, txid recomputed in your browser.</p>}
+      {r?.source && <p className="t-small mt-2 text-muted-foreground">The transaction ID was recomputed in your browser from the raw transaction.</p>}
       <Button variant="outline" size="lg" className="mt-6" onClick={() => setNonce((n) => n + 1)}>
         <RotateCwIcon data-icon="inline-start" /> Check again
       </Button>

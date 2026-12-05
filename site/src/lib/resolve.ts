@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Query } from "@core/check/query";
-import { checkOutput, GENESIS_COINBASE_TXID, type Verdict } from "@core/check/outspend";
+import { checkOutput, GENESIS_COINBASE_TXID, timedFetch, type Verdict } from "@core/check/outspend";
 import { checkTransaction, type ClaimResult } from "@core/check/claim";
 import { rowAt, rowByCoinbaseTxid, rowsByAddress, rowsIn, type BlockRow, type Summary } from "./data";
 
@@ -94,7 +94,7 @@ export function useClaimCheck(txid: string | null, nonce: number): Live<ClaimRes
     if (!txid) return setLive({ state: "idle" });
     let alive = true;
     setLive({ state: "loading" });
-    checkTransaction(txid, fetch as never, lookup)
+    checkTransaction(txid, timedFetch, lookup)
       .then((value) => alive && setLive({ state: "done", value }))
       .catch((e: Error) => alive && setLive({ state: "error", message: e.message }));
     return () => {

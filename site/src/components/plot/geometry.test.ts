@@ -16,9 +16,10 @@ describe("plot geometry", () => {
     expect(yOf(f, 0)).toBeGreaterThan(yOf(f, 1));
   });
 
-  it("rounds y max up to a power of ten", () => {
-    expect(niceYMax([3, null, 2500])).toBe(10000);
-    expect(niceYMax([null])).toBe(1);
+  it("rounds y max up to the next 1-2-5 step above the data", () => {
+    expect(niceYMax([3, null, 2500])).toBe(5000);
+    expect(niceYMax([12000])).toBe(20000);
+    expect(niceYMax([null])).toBe(2);
   });
 
   it("produces round x ticks within the window", () => {

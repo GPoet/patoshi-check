@@ -34,9 +34,10 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 export function VerdictLine({ state, children, loading }: { state: VerdictState; children?: ReactNode; loading?: boolean }) {
   if (loading) {
     return (
-      <div className="flex items-center gap-3" aria-busy>
-        <Skeleton className="size-5 rounded-full" />
-        <span className="t-verdict text-muted-foreground/70">Checking two sources</span>
+      <div className="flex h-12 items-center gap-3" aria-busy>
+        <Skeleton className="size-4 rounded-full" />
+        <span className="t-title text-muted-foreground">Checking live sources</span>
+        <span className="sr-only">Checking mempool.space, Blockstream and blockchain.com</span>
       </div>
     );
   }
@@ -100,7 +101,9 @@ export function HashFact({ label, value, href }: { label: string; value: string;
 const SOURCE_URL: Record<string, (txid: string) => string> = {
   "mempool.space": (t) => `https://mempool.space/tx/${t}`,
   "blockstream.info": (t) => `https://blockstream.info/tx/${t}`,
+  "blockchain.com": (t) => `https://www.blockchain.com/explorer/transactions/btc/${t}`,
 };
+const SOURCE_NAME: Record<string, string> = { "blockstream.info": "Blockstream" };
 
 export function Sources({ verdict }: { verdict: Verdict }) {
   if (verdict.status === "unspendable") return null;
@@ -111,11 +114,11 @@ export function Sources({ verdict }: { verdict: Verdict }) {
         {verdict.sources.map((s) => (
           <li key={s.source} className="flex items-center justify-between gap-3 py-2">
             <a href={SOURCE_URL[s.source]?.(verdict.output.txid)} target="_blank" rel="noreferrer" className="t-small underline-offset-4 hover:underline">
-              {s.source === "blockstream.info" ? "Blockstream" : s.source}
+              {SOURCE_NAME[s.source] ?? s.source}
             </a>
-            <span className={cn("t-small text-right", !s.ok && "text-unverified")}>
+            <span className={cn("t-small text-right", !s.ok && "text-muted-foreground")}>
               {!s.ok
-                ? `No answer: ${s.error}`
+                ? "No answer"
                 : s.spent
                   ? s.spend?.confirmed
                     ? `Spent in block ${fmtInt(s.spend.blockHeight!)}`

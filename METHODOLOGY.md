@@ -78,11 +78,11 @@ Both limits fail in the safe direction: the tool says "nonce matches the Patoshi
 
 ## Did it move?
 
-For any coinbase output, the tool asks mempool.space and Blockstream whether it has been spent, and answers only when both agree:
+For any coinbase output, the tool asks mempool.space, Blockstream and blockchain.com whether it has been spent. It answers only when at least two respond and none disagrees:
 
-- **Unspent:** both sources say so, as of the block height shown.
-- **Spent:** both sources name the same spending transaction.
-- **Unverified:** a source failed, or the sources disagree. We never fall back to one source.
+- **Unspent:** every responding source says so, as of the block height shown.
+- **Spent:** every responding source names the same spending transaction.
+- **Unverified:** fewer than two sources answered, or any two disagree. We never fall back to a single source.
 - **Unspendable:** the genesis block's coinbase can never be spent.
 
 **Coins sent to an address are not movement.** Explorers show early coinbase outputs (which pay a raw public key) under a derived "1..." address. Anyone can send coins to that address, and people do, especially to the genesis address. Those are new deposits. Only a spend of the original coinbase output means the early coins moved.

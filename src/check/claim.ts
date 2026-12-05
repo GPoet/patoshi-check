@@ -6,7 +6,7 @@
  * verified Patoshi set; each match then gets the two-source spent check.
  */
 import { parseTx } from "../bitcoin/tx.js";
-import { checkOutput, SOURCES, type FetchLike, type Verdict } from "./outspend.js";
+import { checkOutput, MESSAGES, SOURCES, timedFetch, type FetchLike, type Verdict } from "./outspend.js";
 
 export interface PatoshiRef {
   height: number;
@@ -26,11 +26,16 @@ export interface ClaimResult {
   patoshiInputs: (PatoshiRef & { vout: number; verdict: Verdict })[];
   coinbase?: PatoshiRef;
   source?: string;
+  /** Raw errors for debugging; never displayed. */
+  detail?: string;
 }
+
+/** Sources that serve raw transaction bytes (Esplora API). */
+const TX_SOURCES = SOURCES.filter((s) => s.kind === "esplora");
 
 async function fetchVerifiedTx(txid: string, fetchFn: FetchLike) {
   const errors: string[] = [];
-  for (const src of SOURCES) {
+  for (const src of TX_SOURCES) {
     try {
       const res = await fetchFn(`${src.base}/tx/${txid}/hex`);
       if (!res.ok) {
@@ -44,13 +49,14 @@ async function fetchVerifiedTx(txid: string, fetchFn: FetchLike) {
       }
       return { tx, source: src.name };
     } catch (e) {
-      errors.push(`${src.name}: ${e instanceof Error ? e.message : String(e)}`);
+      errors.push(`${src.name}: ${e instanceof Error && e.name === "TimeoutError" ? "timed out" : e instanceof Error ? e.message : String(e)}`);
     }
   }
   return { errors };
 }
 
-export async function checkTransaction(txid: string, fetchFn: FetchLike, lookup: PatoshiLookup): Promise<ClaimResult> {
+export async function checkTransaction(txid: string, fetchFn: FetchLike = timedFetch, lookup?: PatoshiLookup): Promise<ClaimResult> {
+  if (!lookup) throw new Error("checkTransaction needs a Patoshi lookup");
   const base = { txid, inputCount: 0, patoshiInputs: [] };
   const own = await lookup(txid);
   if (own) {
@@ -59,7 +65,15 @@ export async function checkTransaction(txid: string, fetchFn: FetchLike, lookup:
 
   const got = await fetchVerifiedTx(txid, fetchFn);
   if (!("tx" in got) || !got.tx) {
-    return { ...base, status: "unverified", reason: `Could not load this transaction. ${got.errors.join("; ")}` };
+    const notFound = got.errors.length > 0 && got.errors.every((e) => e.endsWith("HTTP 404"));
+    return {
+      ...base,
+      status: "unverified",
+      reason: notFound
+        ? "This transaction was not found. Check the ID, or check back in a few minutes if it was just sent."
+        : MESSAGES.busy,
+      detail: got.errors.join("; "),
+    };
   }
   const { tx, source } = got;
   // Early coinbases have exactly one output, so only vout 0 can be a Patoshi coin.

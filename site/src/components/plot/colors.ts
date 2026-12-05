@@ -12,6 +12,8 @@ export interface PlotColors {
   brush: string;
   ringOutline: string | null;
   otherAlpha: number;
+  patoshiAlpha: number;
+  borderlineAlpha: number;
 }
 
 /** "#rrggbb" + alpha -> "rgba(...)"; canvas fillStyle support for color-mix() is uneven. */
@@ -37,7 +39,10 @@ function read(): PlotColors {
     brush: rgba(v("--primary"), 0.12),
     // yellow on paper is 1.3:1, so light mode outlines the ring in ink
     ringOutline: dark ? null : v("--plot-highlight-ink"),
-    otherAlpha: dark ? 0.55 : 0.45,
+    // light mode: thin points on paper wash out, so ink is darker and opaque
+    otherAlpha: 0.55,
+    patoshiAlpha: dark ? 0.9 : 1,
+    borderlineAlpha: dark ? 0.75 : 0.9,
   };
 }
 

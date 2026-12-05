@@ -83,18 +83,18 @@ export function BlockVerdict({ height, row, outOfRange, genesis, maxHeight, via,
   } else if (live.state === "error" || v?.status === "unverified") {
     state = "unverified";
     line = "Could not verify.";
-    body = live.state === "error" ? live.message : `${v!.reason} Two matching answers are required. The classification above comes from the dataset and is not affected.`;
+    body = `${live.state === "error" ? "Our data sources are busy right now. Please check back in a few minutes." : v!.reason} Whether this is a Patoshi block comes from the verified dataset and is not affected.`;
   } else if (v?.status === "unspent") {
     state = "unspent";
     line = "Not moved.";
-    body = `The ${value} BTC mined in block ${fmtInt(height)} has never been spent. Both sources report the output as unspent as of block ${fmtInt(v.tipHeight!)}.`;
+    body = `The ${value} BTC mined in block ${fmtInt(height)} has never been spent. Every responding source reports the output as unspent as of block ${fmtInt(v.tipHeight!)}.`;
   } else if (v?.status === "spent") {
     state = "moved";
     line = "Moved.";
     body = (
       <>
         The {value} BTC mined in block {fmtInt(height)} was spent
-        {spentAt ? ` in block ${fmtInt(spentAt)}, ${fmtInt(v.tipHeight! - spentAt)} blocks before the current tip` : ", in a transaction not yet confirmed"}.
+        {spentAt ? ` in block ${fmtInt(spentAt)}` : ", in a transaction not yet confirmed"}.
       </>
     );
   }

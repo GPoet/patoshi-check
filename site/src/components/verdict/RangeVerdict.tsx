@@ -83,7 +83,7 @@ export function RangeVerdict({ from, to, rows, maxHeight, onPick }: Props) {
           </div>
           <p className="t-small mt-2 text-muted-foreground">
             {finished ? "Done. " : ""}
-            {fmtInt(progress.done)} of {fmtInt(progress.total)} checked against two sources.
+            {fmtInt(progress.done)} of {fmtInt(progress.total)} checked against live sources.
           </p>
           {finished && (
             <p className="mt-3 text-[15px]">

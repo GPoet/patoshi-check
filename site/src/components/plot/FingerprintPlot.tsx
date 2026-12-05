@@ -41,8 +41,8 @@ function drawBase(ctx: CanvasRenderingContext2D, f: Frame, plot: Plot, visible: 
   const hi = Math.min(plot.t.length - 1, Math.ceil(f.x1));
   for (const tier of DRAW_ORDER) {
     if (!visible.has(tier)) continue;
-    const size = (tier === PLOT_OTHER ? 1 : tier === PLOT_PATOSHI ? 1.5 : 2) * s;
-    const alpha = tier === PLOT_OTHER ? col.otherAlpha : tier === PLOT_PATOSHI ? 0.9 : 1;
+    const size = (tier === PLOT_OTHER ? 1 : tier === PLOT_PATOSHI ? 1.5 : 1.5) * s;
+    const alpha = tier === PLOT_OTHER ? col.otherAlpha : tier === PLOT_PATOSHI ? col.patoshiAlpha : col.borderlineAlpha;
     ctx.fillStyle = tier === PLOT_OTHER ? col.other : tier === PLOT_PATOSHI ? col.patoshi : col.borderline;
     for (let h = lo; h <= hi; h++) {
       if (plot.t[h] !== tier) continue;
