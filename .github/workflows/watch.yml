@@ -1,0 +1,70 @@
+name: watch
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "tick = scan new blocks, baseline = one-time scan of all watched coins"
+        type: choice
+        options: [tick, baseline]
+        default: tick
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Watcher state lives on the `status` branch. It does not exist before the first baseline.
+      - name: Check out status branch
+        uses: actions/checkout@v4
+        with:
+          ref: status
+          path: status
+        continue-on-error: true
+
+      - name: Run watcher
+        id: watch
+        env:
+          STATUS_DIR: status
+        run: npx tsx scripts/watch.ts "${{ inputs.mode || 'tick' }}"
+
+      - name: Publish status
+        working-directory: status
+        run: |
+          if [ ! -d .git ]; then
+            git init -q -b status
+            git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          fi
+          git config user.name "patoshi-check watcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "status: block $(jq -r .checkedHeight status.json)" || exit 0
+          git push -q origin HEAD:status
+
+      - name: Alert when a Patoshi coin moves
+        if: steps.watch.outputs.moved != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Patoshi coins moved: ${{ steps.watch.outputs.moved }} new spend(s)" \
+            --body "The watcher found ${{ steps.watch.outputs.moved }} new spend(s) of Patoshi block rewards. Details: status/status.json on the status branch, and the run log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
