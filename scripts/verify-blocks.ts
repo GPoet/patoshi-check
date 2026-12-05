@@ -9,7 +9,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseHeader } from "../src/bitcoin/header.js";
-import { verifyChain } from "../src/bitcoin/chain.js";
+import { verifyChain, CHECKPOINTS } from "../src/bitcoin/chain.js";
+import { pathToFileURL } from "node:url";
 import { buildCoinbaseTx, txidOf, parseCoinbaseScriptSig } from "../src/bitcoin/coinbase.js";
 import { scriptFromAsm, pubkeyFromP2pk, p2pkAddress } from "../src/bitcoin/script.js";
 import { parseRawBlock, merkleRoot } from "../src/bitcoin/block.js";
@@ -48,18 +49,33 @@ async function rawBlock(height: number, hash: string): Promise<string> {
   return hex;
 }
 
-async function main() {
+/** Cross-check the verified tip against a second, independent source. */
+async function crossCheckTip(height: number, hash: string): Promise<void> {
+  const res = await fetch(`${BLOCKSTREAM}/block-height/${height}`, { headers: { "User-Agent": "patoshi-check/0.1" } });
+  if (!res.ok) throw new Error(`blockstream block-height ${height}: ${res.status}`);
+  const theirs = (await res.text()).trim();
+  if (theirs !== hash) throw new Error(`tip ${height}: ours ${hash} != blockstream ${theirs}`);
+}
+
+/**
+ * Re-verifies the whole raw cache from scratch and returns verified rows.
+ * build-dataset calls this directly, so nothing unverified can be published.
+ */
+export async function verifyBlocks(inPath: string = IN): Promise<VerifiedBlock[]> {
   mkdirSync(RAW_DIR, { recursive: true });
-  mkdirSync("data/derived", { recursive: true });
 
   const byHeight = new Map<number, RawBlockSummary>();
-  for (const line of readFileSync(IN, "utf8").split("\n")) {
+  for (const line of readFileSync(inPath, "utf8").split("\n")) {
     if (line.trim()) {
       const r = JSON.parse(line) as RawBlockSummary;
       byHeight.set(r.height, r);
     }
   }
-  const max = Math.max(...byHeight.keys());
+  const max = [...byHeight.keys()].reduce((a, b) => Math.max(a, b), -1);
+  const lastCheckpoint = Math.max(...Object.keys(CHECKPOINTS).map(Number));
+  if (max < lastCheckpoint && !process.env.ALLOW_PARTIAL) {
+    throw new Error(`cache ends at ${max}, before checkpoint ${lastCheckpoint}: chain is not anchored`);
+  }
   for (let h = 0; h <= max; h++) if (!byHeight.has(h)) throw new Error(`missing height ${h}; re-run fetch`);
   const rows = Array.from({ length: max + 1 }, (_, h) => byHeight.get(h)!);
 
@@ -68,7 +84,8 @@ async function main() {
     if (headers[h].hash !== r.id) throw new Error(`height ${h}: API id ${r.id} != recomputed ${headers[h].hash}`);
   });
   verifyChain(headers);
-  console.log(`chain verified: heights 0..${max}, tip ${headers[max].hash}`);
+  await crossCheckTip(max, headers[max].hash);
+  console.log(`chain verified: heights 0..${max}, checkpoints ok, tip ${headers[max].hash} matches Blockstream`);
 
   const out: VerifiedBlock[] = [];
   let rawFetched = 0;
@@ -79,6 +96,7 @@ async function main() {
     let txid: string;
     let scriptSig = r.coinbaseScriptSig;
     let verifiedBy: VerifiedBlock["coinbaseVerifiedBy"] = "rebuilt-tx";
+    let txCount = 1; // a rebuilt single tx matching the merkle root proves tx_count == 1
 
     const rebuilt = (() => {
       if (r.txCount !== 1) return null;
@@ -106,6 +124,7 @@ async function main() {
       valueSats = cb.outputs[0].value;
       txid = cb.txid;
       scriptSig = cb.inputs[0].scriptSig;
+      txCount = blk.txs.length;
       verifiedBy = "raw-block-blockstream";
     }
 
@@ -117,7 +136,7 @@ async function main() {
       nonce: header.nonce,
       nonceLsb: header.nonce & 0xff,
       extraNonce: parseCoinbaseScriptSig(scriptSig).extraNonce,
-      txCount: r.txCount,
+      txCount,
       coinbaseTxid: txid,
       outputScript: Buffer.from(outputScript).toString("hex"),
       valueSats,
@@ -127,11 +146,19 @@ async function main() {
     });
   }
 
-  writeFileSync(OUT, out.map((b) => JSON.stringify(b)).join("\n") + "\n");
-  console.log(`coinbases verified: ${out.length} (${rawFetched} via raw blocks from Blockstream) -> ${OUT}`);
+  console.log(`coinbases verified: ${out.length} (${rawFetched} via raw blocks from Blockstream)`);
+  return out;
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  verifyBlocks()
+    .then((out) => {
+      mkdirSync("data/derived", { recursive: true });
+      writeFileSync(OUT, out.map((b) => JSON.stringify(b)).join("\n") + "\n");
+      console.log(`-> ${OUT}`);
+    })
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    });
+}

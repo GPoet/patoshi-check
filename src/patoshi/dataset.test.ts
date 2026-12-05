@@ -28,7 +28,7 @@ describe("confidenceOf", () => {
   it("grades by tier and stability", () => {
     expect(confidenceOf("A", 1)).toBe("high");
     expect(confidenceOf("A", 0.8)).toBe("medium");
-    expect(confidenceOf("B", 1)).toBe("medium");
+    expect(confidenceOf("B", 1)).toBe("borderline");
     expect(confidenceOf("A", 0.5)).toBe("low");
     expect(confidenceOf("nonce-only", 0.1)).toBe("borderline");
     expect(confidenceOf("none", 0)).toBeNull();

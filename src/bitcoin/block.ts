@@ -36,6 +36,12 @@ class Reader {
     if (f === 0xfe) return this.u32();
     return this.u64();
   }
+  /** A count of items each at least minBytes long cannot exceed what is left. */
+  count(minBytes: number): number {
+    const n = this.varint();
+    if (n * minBytes > this.b.length - this.pos) throw new Error(`implausible count ${n} at ${this.pos}`);
+    return n;
+  }
   slice(from: number): Uint8Array {
     return this.b.subarray(from, this.pos);
   }
@@ -45,19 +51,19 @@ class Reader {
 export function parseRawBlock(hex: string): { header: BlockHeader; txs: RawTx[] } {
   const r = new Reader(hexToBytes(hex));
   const header = parseHeader(bytesToHex(r.take(80)));
-  const n = r.varint();
+  const n = r.count(60);
   const txs: RawTx[] = [];
   for (let t = 0; t < n; t++) {
     const start = r.pos;
     r.take(4); // version
-    const inputs = Array.from({ length: r.varint() }, () => {
+    const inputs = Array.from({ length: r.count(41) }, () => {
       const prevTxid = toDisplayHex(r.take(32));
       const prevVout = r.u32();
       const scriptSig = bytesToHex(r.take(r.varint()));
       r.take(4); // sequence
       return { prevTxid, prevVout, scriptSig };
     });
-    const outputs = Array.from({ length: r.varint() }, () => {
+    const outputs = Array.from({ length: r.count(9) }, () => {
       const value = r.u64();
       return { value, script: bytesToHex(r.take(r.varint())) };
     });

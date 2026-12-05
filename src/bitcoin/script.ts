@@ -29,7 +29,7 @@ export function scriptFromAsm(asm: string): Uint8Array {
       const data = hexToBytes(tokens[++i] ?? "");
       if (n < 1 || n > 75 || data.length !== n) throw new Error(`bad push ${t} in "${asm}"`);
       out.push(n, ...data);
-    } else if (t in NAMED_OPCODES) {
+    } else if (Object.hasOwn(NAMED_OPCODES, t)) {
       out.push(NAMED_OPCODES[t]);
     } else {
       throw new Error(`unsupported ASM token ${t} in "${asm}"`);

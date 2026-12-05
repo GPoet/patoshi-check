@@ -21,6 +21,10 @@ export const SENSITIVITY_GRID: Partial<Params>[] = [
   { shortTrackMinDensity: 0.35 },
   { shortTrackMinDensity: 0.7 },
   { axis: "height" },
+  { subrangeMinShare: 0.05 },
+  { subrangeMinShare: 0.15 },
+  { pass2MaxGapHeights: 120 },
+  { pass2MaxGapHeights: 480 },
 ];
 
 export type Confidence = "high" | "medium" | "low" | "borderline";
@@ -43,14 +47,20 @@ export interface DatasetRow extends DatasetBlock {
   confidence: Confidence;
 }
 
-const attributedTier = (t: Tier) => t === "A" || t === "B";
+/**
+ * Only tier A (both signals) is attributed. Tier B (on a Patoshi line but the
+ * nonce is outside the range) has no rate or nonce check behind it, so it is
+ * published as borderline: shown, never counted as Satoshi's.
+ */
+const attributedTier = (t: Tier) => t === "A";
 
 export function confidenceOf(tier: Tier, stability: number): Confidence | null {
   if (attributedTier(tier)) {
-    if (tier === "A" && stability === 1) return "high";
+    if (stability === 1) return "high";
     if (stability >= 0.75) return "medium";
     return "low";
   }
+  if (tier === "B") return "borderline";
   return stability > 0 ? "borderline" : null;
 }
 

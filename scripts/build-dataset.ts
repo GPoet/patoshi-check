@@ -1,18 +1,17 @@
 /**
  * Verified blocks -> published dataset.
  *
- * In:  data/derived/blocks.jsonl (from verify-blocks; every row PoW/merkle verified)
+ * In:  data/raw/mempool-blocks.jsonl, re-verified from scratch on every build
  * Out: dataset/patoshi-blocks.csv  attributed + borderline blocks, one row each
  *      dataset/summary.json        counts, totals, calibration, parameters
  *      dataset/SHA256SUMS          hashes of the two files above
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { buildDataset, SENSITIVITY_GRID, type DatasetRow } from "../src/patoshi/dataset.js";
 import { PARAMS, classify } from "../src/patoshi/classify.js";
-import type { VerifiedBlock } from "./verify-blocks.js";
+import { verifyBlocks, type VerifiedBlock } from "./verify-blocks.js";
 
-const IN = process.env.IN ?? "data/derived/blocks.jsonl";
 const OUT_DIR = process.env.OUT_DIR ?? "dataset";
 const LERNER_BENCHMARK = { heightBelow: 13_200, patoshiBlocks: 10_025, source: "https://bitslog.com/2020/08/22/the-patoshi-mining-machine/" };
 const CHANCE_IN_RANGE = 50 / 256;
@@ -53,11 +52,8 @@ function chanceCalibration(blocks: VerifiedBlock[]) {
   return { nonceOnly, expectedByChance: Math.round(expected), excess: Math.round(nonceOnly - expected) };
 }
 
-function main() {
-  const blocks: VerifiedBlock[] = readFileSync(IN, "utf8")
-    .trim()
-    .split("\n")
-    .map((l) => JSON.parse(l));
+async function main() {
+  const blocks = await verifyBlocks(process.env.IN);
   blocks.forEach((b, i) => {
     if (b.height !== i) throw new Error(`input not contiguous at index ${i}`);
   });
@@ -104,4 +100,7 @@ function main() {
   console.log(JSON.stringify({ ...summary, params: undefined, sensitivityGrid: undefined }, null, 2));
 }
 
-main();
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

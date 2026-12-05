@@ -115,6 +115,38 @@ describe("classify", () => {
     expect(classify(blocks)[0].tier).not.toBe("A");
   });
 
+  it("drops a track member whose nonce subrange the track otherwise never uses", () => {
+    // Patoshi with 2 active threads: nonces alternate between [0..9] and [19..28].
+    const blocks: ClassifyInput[] = [];
+    for (let h = 1; h <= 120; h++) {
+      const lsb = h === 60 ? 50 : h % 2 ? 4 : 23;
+      blocks.push({ height: h, nonceLsb: lsb, extraNonce: h * 6, time: h * 600 });
+    }
+    const res = classify(blocks);
+    expect(res.find((r) => r.height === 60)?.tier).not.toBe("A");
+    expect(res.filter((r) => r.height !== 60).every((r) => r.tier === "A")).toBe(true);
+  });
+
+  it("recovers a sparse track in a later era, using the era's active subranges", () => {
+    const blocks: ClassifyInput[] = [];
+    let en = 0;
+    for (let h = 1; h <= 2000; h++) {
+      // dense era establishing active subranges {0-9, 19-28}
+      if (h <= 300) {
+        en += 6;
+        blocks.push({ height: h, nonceLsb: h % 2 ? 3 : 25, extraNonce: en, time: h * 600 });
+      } else if (h >= 1000 && h % 80 === 0) {
+        // sparse Patoshi: one block per 80 heights, counter still steep per height
+        blocks.push({ height: h, nonceLsb: (h / 80) % 2 ? 3 : 25, extraNonce: 100 + (h - 1000) * 3, time: h * 600 });
+      } else {
+        blocks.push({ height: h, nonceLsb: 200, extraNonce: 5000 + h, time: h * 600 });
+      }
+    }
+    const sparse = classify(blocks).filter((r) => r.height >= 1000 && r.height % 80 === 0);
+    expect(sparse.length).toBeGreaterThanOrEqual(12);
+    expect(sparse.every((r) => r.tier === "A")).toBe(true);
+  });
+
   it("keeps output aligned with input order and length", () => {
     const input = synthetic(100);
     expect(classify(input).map((r) => r.height)).toEqual(input.map((b) => b.height));

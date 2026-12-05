@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseRawBlock, merkleRoot } from "./block.js";
-import { verifyChain, targetToBits, GENESIS_HASH } from "./chain.js";
+import { verifyChain, targetToBits, expectedBits, GENESIS_HASH } from "./chain.js";
 import { bitsToTarget, parseHeader } from "./header.js";
 
 const block170 = readFileSync("test/fixtures/block170.hex", "utf8").trim();
@@ -54,5 +54,18 @@ describe("chain verification", () => {
     for (const bits of [0x1d00ffff, 0x1d00d86a, 0x1c3fffc0, 0x1b0404cb]) {
       expect(targetToBits(bitsToTarget(bits))).toBe(bits);
     }
+  });
+
+  it("rejects a chain that contradicts a checkpoint", () => {
+    expect(() => verifyChain(headers, { 150: "00".repeat(32) })).toThrow(/checkpoint/);
+  });
+
+  it("computes the first real difficulty retarget at height 32256", () => {
+    const fx: { height: number; header: string }[] = JSON.parse(readFileSync("test/fixtures/retarget-32256.json", "utf8"));
+    const sparse: ReturnType<typeof parseHeader>[] = [];
+    for (const r of fx) sparse[r.height] = parseHeader(r.header);
+    expect(sparse[32255].bits).toBe(0x1d00ffff);
+    expect(expectedBits(32256, sparse)).toBe(sparse[32256].bits);
+    expect(sparse[32256].bits).toBe(0x1d00d86a);
   });
 });

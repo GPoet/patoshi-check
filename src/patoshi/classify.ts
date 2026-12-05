@@ -14,7 +14,7 @@
  * Tiers:
  *  - "A"          both signals: nonce in range AND on a Patoshi ExtraNonce track
  *  - "B"          on a Patoshi track but nonce outside range (Lerner calls the
- *                 range edges "diffuse"); attributed with lower confidence
+ *                 range edges "diffuse"); published as borderline, NOT attributed
  *  - "nonce-only" nonce in range but NOT on a Patoshi track; usually another
  *                 miner matching by chance. NOT attributed.
  *  - "none"       neither signal
@@ -58,6 +58,24 @@ export interface Params {
    * per-height prediction. Time is used when every block carries a timestamp.
    */
   axis: "time" | "height";
+  /** A track with no learned rate may only link across this many heights. */
+  firstLinkMaxSpan: number;
+  /**
+   * Patoshi scanned 5 nonce subranges in parallel and later switched some off.
+   * A track's active subranges are those holding >= this share (and >= 2) of
+   * its members; members elsewhere are chance blocks and are dropped. Only
+   * applied to tracks with at least subrangeProfileMinTrack members.
+   */
+  subrangeMinShare: number;
+  subrangeProfileMinTrack: number;
+  /**
+   * Second pass for sparse later eras: only blocks in subranges active within
+   * eraWindowHeights of a confident track are eligible, so the gap and length
+   * limits can be relaxed without admitting chance matches from dead subranges.
+   */
+  eraWindowHeights: number;
+  pass2MaxGapHeights: number;
+  pass2MinTrackLength: number;
 }
 
 export const PARAMS: Readonly<Params> = {
@@ -79,9 +97,22 @@ export const PARAMS: Readonly<Params> = {
   shortTrackMinLength: 8,
   shortTrackMinDensity: 0.5,
   axis: "time",
+  firstLinkMaxSpan: 8,
+  subrangeMinShare: 0.1,
+  subrangeProfileMinTrack: 20,
+  eraWindowHeights: 2000,
+  pass2MaxGapHeights: 240,
+  pass2MinTrackLength: 10,
 };
 
 export const inPatoshiNonceRange = (lsb: number): boolean => (lsb >= 0 && lsb <= 9) || (lsb >= 19 && lsb <= 58);
+
+/** Lerner's five Patoshi nonce subranges: 0 = [0..9], 1 = [19..28], ... 4 = [49..58]; -1 outside. */
+export function nonceSubrange(lsb: number): number {
+  if (lsb >= 0 && lsb <= 9) return 0;
+  if (lsb >= 19 && lsb <= 58) return 1 + Math.floor((lsb - 19) / 10);
+  return -1;
+}
 
 interface Track {
   id: number;
@@ -123,7 +154,7 @@ export function buildTracks(
       let err: number;
       if (t.rate === null) {
         // No rate learned yet, so a long gap cannot be validated: keep it short.
-        if (dh > p.maxBracketSpan || den > p.initMaxStepPerHeight * dh) continue;
+        if (dh > p.firstLinkMaxSpan || den > p.initMaxStepPerHeight * dh) continue;
         err = den;
       } else {
         // Timestamps can run backwards slightly; clamp so prediction stays >= 0.
@@ -185,7 +216,37 @@ export function classify(blocks: ClassifyInput[], p = PARAMS): Classified[] {
   for (const t of otherTracks) forEachBracketed(blocks, t.members, p, (i) => onPatoshi.has(i) && ambiguous.add(i));
   for (const t of tracks) t.members = t.members.filter((i) => !ambiguous.has(i));
   ambiguous.forEach((i) => explainedElsewhere.add(i));
-  extendBackwards(blocks, tracks, p, explainedElsewhere);
+
+  // Subrange profile: drop members in subranges the track otherwise never uses.
+  const demoted = new Set<number>();
+  const profiles: { h0: number; h1: number; active: Set<number> }[] = [];
+  const activeOf = new Map<Track, Set<number> | null>();
+  for (const t of tracks) {
+    const active = activeSubranges(blocks, t.members, p);
+    activeOf.set(t, active);
+    if (!active) continue;
+    for (const i of t.members) if (!active.has(nonceSubrange(blocks[i].nonceLsb))) demoted.add(i);
+    t.members = t.members.filter((i) => !demoted.has(i));
+    profiles.push({ h0: blocks[t.members[0]].height, h1: blocks[t.members[t.members.length - 1]].height, active });
+  }
+
+  // Second pass: sparse later-era tracks, restricted to era-active subranges.
+  const eraActive = (h: number) => {
+    const out = new Set<number>();
+    for (const pr of profiles) if (h >= pr.h0 - p.eraWindowHeights && h <= pr.h1 + p.eraWindowHeights) pr.active.forEach((x) => out.add(x));
+    return out;
+  };
+  const taken = new Set([...tracks.flatMap((t) => t.members), ...explainedElsewhere, ...demoted]);
+  const p2: Params = { ...p, maxGapHeights: p.pass2MaxGapHeights, minTrackLength: p.pass2MinTrackLength, firstLinkMaxSpan: p.pass2MaxGapHeights };
+  const pass2 = buildTracks(blocks, p2, (b, i) => !taken.has(i) && eraActive(b.height).has(nonceSubrange(b.nonceLsb)))
+    .filter((t) => isPatoshiTrack(t, blocks, p2))
+    .map((t) => ({ ...t, id: 100_000 + t.id }));
+  for (const t of pass2) {
+    activeOf.set(t, activeSubranges(blocks, t.members, p));
+    tracks.push(t);
+  }
+
+  extendBackwards(blocks, tracks, p, new Set([...explainedElsewhere, ...demoted]), activeOf);
   const out: Classified[] = blocks.map((b) => ({
     height: b.height,
     tier: b.extraNonce !== null && inPatoshiNonceRange(b.nonceLsb) ? "nonce-only" : "none",
@@ -197,12 +258,26 @@ export function classify(blocks: ClassifyInput[], p = PARAMS): Classified[] {
   // of a Patoshi track, in both height and ExtraNonce, sits on that track.
   // Nonce in range -> A (both signals); out of range -> B (line only).
   for (const t of tracks) {
+    const active = activeOf.get(t) ?? null;
     forEachBracketed(blocks, t.members, p, (i) => {
-      if (out[i].tier === "A" || out[i].tier === "B" || explainedElsewhere.has(i)) return;
-      out[i] = { height: blocks[i].height, tier: out[i].tier === "nonce-only" ? "A" : "B", trackId: t.id };
+      if (out[i].tier === "A" || out[i].tier === "B" || explainedElsewhere.has(i) || demoted.has(i)) return;
+      const inActive = active === null || active.has(nonceSubrange(blocks[i].nonceLsb));
+      out[i] = { height: blocks[i].height, tier: out[i].tier === "nonce-only" && inActive ? "A" : "B", trackId: t.id };
     });
   }
   return out;
+}
+
+/** Subranges holding a real share of a track's members; null if the track is too short to profile. */
+function activeSubranges(blocks: ClassifyInput[], members: number[], p: Params): Set<number> | null {
+  if (members.length < p.subrangeProfileMinTrack) return null;
+  const counts = [0, 0, 0, 0, 0];
+  for (const i of members) {
+    const s = nonceSubrange(blocks[i].nonceLsb);
+    if (s >= 0) counts[s]++;
+  }
+  const min = Math.max(2, p.subrangeMinShare * members.length);
+  return new Set(counts.flatMap((c, s) => (c >= min ? [s] : [])));
 }
 
 /**
@@ -232,10 +307,12 @@ function extendBackwards(
   tracks: Track[],
   p: Params,
   explainedElsewhere: Set<number>,
+  activeOf: Map<Track, Set<number> | null> = new Map(),
 ): void {
   const claimed = new Set([...tracks.flatMap((t) => t.members), ...explainedElsewhere]);
   for (const t of tracks) {
     const maxStep = Math.max(...t.steps.slice(0, 10), median(t.steps)) * (1 + p.tolRel) + p.tolAbs;
+    const active = activeOf.get(t) ?? null;
     let first = t.members[0];
     for (let i = first - 1; i >= 0; i--) {
       const b = blocks[i];
@@ -243,6 +320,7 @@ function extendBackwards(
       const dh = f.height - b.height;
       if (dh > p.maxBracketSpan) break;
       if (claimed.has(i) || b.extraNonce === null || !inPatoshiNonceRange(b.nonceLsb)) continue;
+      if (active && !active.has(nonceSubrange(b.nonceLsb))) continue;
       if (b.extraNonce < f.extraNonce! && f.extraNonce! - b.extraNonce <= maxStep * dh) {
         t.members.unshift(i);
         claimed.add(i);
