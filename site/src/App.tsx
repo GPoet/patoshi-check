@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpenIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { SmartSearch, type Example } from "@/components/SmartSearch";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -26,7 +25,7 @@ const HEADER_H = 72;
 const EXAMPLES: Example[] = [
   { label: "Block 9", value: "9" },
   { label: "Blocks 1 to 500", value: "1-500" },
-  { label: "The first Bitcoin transaction", value: "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16" },
+  { label: "First transaction", value: "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16" },
   { label: "Block 1's address", value: "12c6DSiU4Rq3P4ZxziKxzrL5LmMBrzjrJX" },
 ];
 
@@ -44,6 +43,7 @@ export default function App() {
   const [visible, setVisible] = useState(() => new Set([PLOT_PATOSHI, PLOT_BORDERLINE, PLOT_OTHER]));
   const [hover, setHover] = useState<number | null>(null);
   const [methodOpen, setMethodOpen] = useState(() => location.hash === "#methodology");
+  const [txHeights, setTxHeights] = useState<number[]>([]);
   const [tableTarget, setTableTarget] = useState<{ height: number; nonce: number } | null>(null);
   const showInTable = useCallback((h: number) => setTableTarget((t) => ({ height: h, nonce: (t?.nonce ?? 0) + 1 })), []);
 
@@ -87,8 +87,9 @@ export default function App() {
     if (result.type === "block") return { kind: "blocks", heights: [result.height] };
     if (result.type === "range") return { kind: "range", from: result.from, to: Math.min(result.to, max) };
     if (result.type === "address" && result.rows.length) return { kind: "blocks", heights: result.rows.map((r) => r.height) };
+    if (result.type === "tx" && txHeights.length) return { kind: "blocks", heights: txHeights };
     return { kind: "none" };
-  }, [result, max]);
+  }, [result, max, txHeights]);
 
   // bring what was searched into view, without moving the plot if it already is
   useEffect(() => {
@@ -144,14 +145,14 @@ export default function App() {
           className="grid lg:h-[calc(100dvh-72px-56px)] lg:min-h-[560px] lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)] 2xl:grid-cols-[480px_minmax(0,1fr)]"
         >
           <aside className="border-b lg:min-h-0 lg:border-r lg:border-b-0">
-            <ScrollArea className="h-full">
-              <div className="flex min-h-full flex-col px-4 py-6 md:px-8 md:py-8">
+            <div className="flex h-full flex-col overflow-y-auto px-4 py-6 md:px-8 md:py-8">
                 <h1 className="t-title mb-6 md:hidden">Did Satoshi's coins move?</h1>
-                {summary && <Rail result={result} summary={summary} max={max} onPick={pick} onTry={submit} onShowInTable={showInTable} />}
-              </div>
-            </ScrollArea>
+                {summary && (
+                  <Rail result={result} summary={summary} max={max} onPick={pick} onTry={submit} onShowInTable={showInTable} onTxHeights={setTxHeights} />
+                )}
+            </div>
           </aside>
-          <div className="min-h-0 px-4 py-5 md:px-8 max-lg:aspect-[4/3] max-lg:h-auto sm:max-lg:aspect-[16/9]">
+          <div className="min-h-0 px-4 py-5 md:px-8 max-lg:h-auto max-sm:aspect-[4/5] sm:max-lg:aspect-[16/10]">
             {plot ? (
               <PlotStage
                 plot={plot}
@@ -211,6 +212,7 @@ function Rail({
   onPick,
   onTry,
   onShowInTable,
+  onTxHeights,
 }: {
   result: Result;
   summary: Summary;
@@ -218,6 +220,7 @@ function Rail({
   onPick: (h: number) => void;
   onTry: (v: string) => void;
   onShowInTable: (h: number) => void;
+  onTxHeights: (h: number[]) => void;
 }) {
   switch (result.type) {
     case "none":
@@ -240,7 +243,7 @@ function Rail({
     case "range":
       return <RangeVerdict from={result.from} to={result.to} rows={result.rows} maxHeight={max} onPick={onPick} />;
     case "tx":
-      return <TxVerdict key={result.txid} txid={result.txid} onPick={onPick} />;
+      return <TxVerdict key={result.txid} txid={result.txid} onPick={onPick} onHeights={onTxHeights} />;
     case "address":
       return <AddressVerdict address={result.address} addrType={result.addrType} rows={result.rows} maxHeight={max} onPick={onPick} />;
     case "blockhash":

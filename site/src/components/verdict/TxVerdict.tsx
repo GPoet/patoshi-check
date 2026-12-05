@@ -1,14 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RotateCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fmtInt } from "@/lib/format";
 import { useClaimCheck } from "@/lib/resolve";
 import { Body, Eyebrow, HashFact, VerdictLine } from "./shared";
 
-export function TxVerdict({ txid, onPick }: { txid: string; onPick: (h: number) => void }) {
+export function TxVerdict({ txid, onPick, onHeights }: { txid: string; onPick: (h: number) => void; onHeights: (h: number[]) => void }) {
   const [nonce, setNonce] = useState(0);
   const live = useClaimCheck(txid, nonce);
   const r = live.state === "done" ? live.value : null;
+
+  // ring the Patoshi blocks this transaction spends on the plot
+  const spentHeights = r?.status === "spends-patoshi" ? r.patoshiInputs.map((i) => i.height).join(",") : "";
+  useEffect(() => {
+    onHeights(spentHeights ? spentHeights.split(",").map(Number) : []);
+  }, [spentHeights, onHeights]);
 
   let content: React.ReactNode = null;
   if (live.state === "error" || r?.status === "unverified") {
@@ -36,9 +42,11 @@ export function TxVerdict({ txid, onPick }: { txid: string; onPick: (h: number) 
     const allAgree = r.patoshiInputs.every((i) => i.verdict.status === "spent" && i.verdict.spend?.txid === txid);
     content = (
       <>
-        <VerdictLine state={allAgree ? "moved" : "unverified"}>{allAgree ? "This transaction spends Patoshi coins." : "Could not verify."}</VerdictLine>
+        <VerdictLine state={allAgree ? "moved" : "unverified"}>{allAgree ? "Spends Patoshi coins." : "Could not verify."}</VerdictLine>
         <Body>
-          {fmtInt(heights.length)} of its {fmtInt(r.inputCount)} inputs spend rewards from Patoshi blocks.{" "}
+          {r.inputCount === 1
+            ? "Its only input spends the reward of a Patoshi block."
+            : `${fmtInt(heights.length)} of its ${fmtInt(r.inputCount)} inputs spend rewards from Patoshi blocks.`}{" "}
           {allAgree
             ? confirmedAt
               ? `Confirmed in block ${fmtInt(confirmedAt)}.`

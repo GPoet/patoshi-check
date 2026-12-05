@@ -70,10 +70,22 @@ function actionLabel(q: Query): string | null {
   }
 }
 
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 639px)").matches);
+  useEffect(() => {
+    const mq = matchMedia("(max-width: 639px)");
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
+
 export function SmartSearch({ value, onSubmit, examples, maxHeight, error }: Props) {
   const [text, setText] = useState(value);
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>(loadRecent);
+  const narrow = useNarrow();
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -143,7 +155,7 @@ export function SmartSearch({ value, onSubmit, examples, maxHeight, error }: Pro
               setOpen(false);
             }
           }}
-          placeholder="Block height, range, transaction ID or address"
+          placeholder={narrow ? "Block, range, tx ID or address" : "Block height, range, transaction ID or address"}
           aria-label="Check a block, range, transaction or address"
           aria-describedby={error ? "search-error" : undefined}
           spellCheck={false}

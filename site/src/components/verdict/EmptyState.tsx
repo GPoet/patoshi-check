@@ -31,23 +31,25 @@ export function SummaryFigures({ summary, compact = false }: { summary: Summary;
 export function EmptyState({ summary, examples, onTry }: { summary: Summary; examples: Example[]; onTry: (v: string) => void }) {
   return (
     <div className="flex h-full flex-col">
-      <h2 className="text-[28px] leading-[34px] font-semibold tracking-[-0.025em] text-balance">Check a block, a range, a transaction or an address.</h2>
-      <p className="mt-3 max-w-[46ch] text-muted-foreground">
+      <h2 className="text-[28px] leading-[34px] font-semibold tracking-[-0.025em] text-balance max-md:sr-only">
+        Check a block, a range, a transaction or an address.
+      </h2>
+      <p className="mt-3 max-w-[46ch] text-muted-foreground max-md:mt-0">
         Blocks 0 to {fmtInt(summary.verifiedRange.to)} are classified by mining pattern. Coin status is checked live against three independent sources, from
         your browser.
       </p>
-      <div className="mt-6 flex flex-wrap gap-2">
+      <div className="mt-6 grid grid-cols-2 gap-2">
         {examples.map((ex) => (
           <button
             key={ex.value}
             onClick={() => onTry(ex.value)}
-            className="t-small rounded-full border bg-card px-3.5 py-1.5 transition-colors hover:border-ring hover:bg-accent"
+            className="t-small truncate rounded-full border bg-card px-3.5 py-1.5 text-center transition-colors hover:border-ring hover:bg-accent"
           >
             {ex.label}
           </button>
         ))}
       </div>
-      <div className="mt-auto pt-10">
+      <div className="mt-auto pt-10 max-lg:pt-8">
         <SummaryFigures summary={summary} />
       </div>
     </div>

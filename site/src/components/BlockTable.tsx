@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils";
 type Filter = "all" | "patoshi" | "borderline" | "other";
 const FILTER_TIER: Record<Exclude<Filter, "all">, number> = { patoshi: PLOT_PATOSHI, borderline: PLOT_BORDERLINE, other: PLOT_OTHER };
 const ROW = 40;
-const COLS = "grid-cols-[88px_120px_minmax(0,1fr)_96px] lg:grid-cols-[96px_128px_112px_104px_minmax(0,1.1fr)_minmax(0,1fr)_168px_120px]";
+const COLS =
+  "gap-3 grid-cols-[64px_minmax(0,1fr)_40px_92px] lg:gap-4 lg:grid-cols-[96px_128px_112px_104px_minmax(0,1.1fr)_minmax(0,1fr)_168px_120px]";
 
 interface Props {
   plot: Plot;
@@ -102,8 +103,8 @@ export function BlockTable({ plot, window: win, onResetWindow, selected, scrollT
       </div>
 
       <div role="table" aria-label="Blocks" className="px-4 md:px-8">
-        <div role="row" className={cn("sticky z-10 grid items-center gap-4 border-b bg-background py-2 pl-3", COLS)} style={{ top: stickyTop + 57 }}>
-          {["Height", "Tier", "Confidence", "Reward", "Address", "Coinbase", "Mined (UTC)", "Live status"].map((c, i) => (
+        <div role="row" className={cn("sticky z-10 grid items-center border-b bg-background py-2 pl-3", COLS)} style={{ top: stickyTop + 57 }}>
+          {["Height", "Tier", "Confidence", "BTC", "Address", "Coinbase", "Mined (UTC)", "Live status"].map((c, i) => (
             <span key={c} role="columnheader" className={cn("t-label", i === 3 && "text-right", [2, 4, 5, 6].includes(i) && "max-lg:hidden")}>
               {c}
             </span>
@@ -130,21 +131,23 @@ export function BlockTable({ plot, window: win, onResetWindow, selected, scrollT
                   onMouseEnter={() => onHover(h)}
                   onMouseLeave={() => onHover(null)}
                   className={cn(
-                    "absolute inset-x-0 grid cursor-pointer items-center gap-4 border-b border-border/60 pl-3 transition-colors hover:bg-accent focus-visible:bg-accent",
+                    "absolute inset-x-0 grid cursor-pointer items-center border-b border-border/60 pl-3 transition-colors hover:bg-accent focus-visible:bg-accent",
                     COLS,
                     selected === h && "shadow-[inset_2px_0_0_var(--plot-highlight)] bg-accent/60",
                   )}
                   style={{ height: ROW, transform: `translateY(${it.start - v.options.scrollMargin}px)` }}
                 >
                   <span role="cell" className="t-data">{fmtInt(h)}</span>
-                  <span role="cell"><TierDot tier={tier} /></span>
+                  <span role="cell">{h === 0 ? <span className="t-small text-muted-foreground">Genesis</span> : <TierDot tier={tier} />}</span>
                   <span role="cell" className="t-data max-lg:hidden">{r ? `${CONFIDENCE_LABEL[r.confidence]} · ${Math.round((r.stability / 100) * checks)}/${checks}` : <Muted />}</span>
                   <span role="cell" className="t-data text-right">{r ? fmtBtc(r.valueSats) : <Muted />}</span>
                   <span role="cell" className="t-hash truncate max-lg:hidden">{r?.address ? middle(r.address, 8, 6) : <Muted />}</span>
                   <span role="cell" className="t-hash truncate max-lg:hidden">{r ? middle(r.coinbaseTxid, 8, 6) : <Muted />}</span>
                   <span role="cell" className="t-data max-lg:hidden">{r ? fmtDate(r.time).replace(" UTC", "") : <Muted />}</span>
                   <span role="cell" onClick={(e) => e.stopPropagation()}>
-                    {tier === PLOT_OTHER ? (
+                    {h === 0 ? (
+                      <span className="t-small text-muted-foreground">Unspendable</span>
+                    ) : tier === PLOT_OTHER ? (
                       <span className="t-small text-muted-foreground">Not applicable</span>
                     ) : status === "loading" ? (
                       <span className="t-small text-muted-foreground">Checking</span>

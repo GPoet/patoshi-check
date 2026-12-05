@@ -1,5 +1,5 @@
 /** Pure layout math for the fingerprint plot, shared by drawing and hit-testing. */
-export const MARGIN = { left: 56, right: 16, top: 16, bottom: 36 };
+export const MARGIN = { left: 56, right: 16, top: 16, bottom: 52 };
 export const MARGIN_MOBILE_LEFT = 40;
 export const ZERO_ROW_GAP = 18;
 export const MIN_WINDOW = 50;
@@ -62,5 +62,6 @@ export function sizeScale(f: Frame): number {
   const span = f.x1 - f.x0;
   if (span < 1000) return 2;
   if (span < 5000) return 1.5;
-  return 1;
+  // very dense views (e.g. 70k blocks on a phone) overdraw into a solid mass
+  return span / plotW(f) > 100 ? 0.6 : 1;
 }

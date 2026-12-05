@@ -212,7 +212,8 @@ export function FingerprintPlot({ plot, window: win, onWindowChange, highlight, 
 
   if (!frame) return <div ref={boxRef} className="h-full w-full" />;
 
-  const ticks = xTicks(win[0], win[1]);
+  // about one label per 110px so grouped numbers never collide
+  const ticks = xTicks(win[0], win[1], Math.max(3, Math.min(7, Math.floor((frame.width - frame.left) / 110))));
   const yTicks: number[] = [];
   for (let p = 1; p <= yMax; p *= 10) yTicks.push(p);
   const hovered = hover ? hover.h : null;
@@ -283,10 +284,10 @@ export function FingerprintPlot({ plot, window: win, onWindowChange, highlight, 
           {fmtInt(t)}
         </span>
       ))}
-      <span className="t-label pointer-events-none absolute" style={{ left: frame.left, top: frame.height - 14 }}>
+      <span className="t-label pointer-events-none absolute" style={{ left: frame.left, top: frame.height - 18 }}>
         Block height
       </span>
-      <span className="t-label pointer-events-none absolute origin-top-left -rotate-90" style={{ left: 2, top: MARGIN.top + plotH(frame) / 2 + 40 }}>
+      <span className="t-label pointer-events-none absolute origin-top-left -rotate-90 max-sm:hidden" style={{ left: 2, top: MARGIN.top + plotH(frame) / 2 + 40 }}>
         ExtraNonce (log)
       </span>
       {hovered !== null && hover && <PlotTooltip plot={plot} h={hovered} x={hover.x} y={hover.y} frame={frame} />}
@@ -305,7 +306,7 @@ function PlotTooltip({ plot, h, x, y, frame }: { plot: Plot; h: number; x: numbe
     >
       <div className="flex items-center justify-between">
         <span className="t-heading">Block {fmtInt(h)}</span>
-        <TierDot tier={tier} />
+        {h === 0 ? <span className="t-small text-muted-foreground">Genesis</span> : <TierDot tier={tier} />}
       </div>
       <div className="mt-1 flex justify-between">
         <span className="t-label">ExtraNonce</span>
