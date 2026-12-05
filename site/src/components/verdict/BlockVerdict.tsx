@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import type { BlockRow } from "@/lib/data";
 import { checksText, CONFIDENCE_LABEL, DEFAULT_CHECKS, PLOT_BORDERLINE, PLOT_OTHER, PLOT_PATOSHI } from "@/lib/data";
 import { fmtBtc, fmtDate, fmtInt } from "@/lib/format";
-import { useOutputCheck } from "@/lib/resolve";
+import { useOutputCheck, useSpendDetails } from "@/lib/resolve";
+import { describeSpend } from "@core/check/spend-details";
+import { WhereItWent } from "./WhereItWent";
 import { TierDot } from "@/components/plot/FingerprintPlot";
 import { Body, Eyebrow, Fact, HashFact, Sources, VerdictLine } from "./shared";
 
@@ -24,6 +26,8 @@ export function BlockVerdict({ height, row, outOfRange, genesis, maxHeight, via,
   const [nonce, setNonce] = useState(0);
   const [copied, setCopied] = useState(false);
   const live = useOutputCheck(row, genesis, nonce);
+  const confirmedSpend = live.state === "done" && live.value.status === "spent" ? live.value.spend!.txid : null;
+  const details = useSpendDetails(confirmedSpend, row?.address || null);
   const eyebrow = via === "coinbase" ? `Coinbase of block ${fmtInt(height)}` : `Block ${fmtInt(height)}`;
 
   if (outOfRange) {
@@ -90,8 +94,14 @@ export function BlockVerdict({ height, row, outOfRange, genesis, maxHeight, via,
     body = `The ${value} BTC mined in block ${fmtInt(height)} has never been spent. Every responding source reports the output as unspent as of block ${fmtInt(v.tipHeight!)}.`;
   } else if (v?.status === "spent") {
     state = "moved";
-    line = "Moved.";
-    body = (
+    const d = details.state === "done" ? describeSpend(details.value, row.time) : null;
+    line = d ? `Moved to ${d.to}.` : "Moved.";
+    body = d?.when ? (
+      <>
+        The {value} BTC mined in block {fmtInt(height)} moved on {d.when}, {d.after}
+        {spentAt ? `, in block ${fmtInt(spentAt)}` : ""}.
+      </>
+    ) : (
       <>
         The {value} BTC mined in block {fmtInt(height)} was spent
         {spentAt ? ` in block ${fmtInt(spentAt)}` : ", in a transaction not yet confirmed"}.
@@ -133,6 +143,7 @@ export function BlockVerdict({ height, row, outOfRange, genesis, maxHeight, via,
         {v?.spend && <HashFact label="Spent by" value={v.spend.txid} href={`https://mempool.space/tx/${v.spend.txid}`} />}
       </dl>
 
+      {details.state === "done" && <WhereItWent details={details.value} />}
       {v && <Sources verdict={v} />}
       <Actions onRecheck={() => setNonce((n) => n + 1)} onCopy={copyLink} copied={copied} onShow={() => onShowInTable(height)} />
     </div>

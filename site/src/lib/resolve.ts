@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Query } from "@core/check/query";
 import { checkOutput, GENESIS_COINBASE_TXID, timedFetch, type Verdict } from "@core/check/outspend";
 import { checkTransaction, type ClaimResult } from "@core/check/claim";
+import { spendDetails, type SpendDetails } from "@core/check/spend-details";
 import { rowAt, rowByCoinbaseTxid, rowsByAddress, rowsIn, type BlockRow, type Summary } from "./data";
 
 export type Live<T> = { state: "idle" } | { state: "loading" } | { state: "done"; value: T } | { state: "error"; message: string };
@@ -85,7 +86,7 @@ export function useOutputCheck(row: BlockRow | null, genesis: boolean, nonce: nu
 
 const lookup = async (txid: string) => {
   const r = await rowByCoinbaseTxid(txid);
-  return r ? { height: r.height, attributed: r.attributed, confidence: r.confidence, coinbaseTxid: r.coinbaseTxid } : null;
+  return r ? { height: r.height, attributed: r.attributed, confidence: r.confidence, coinbaseTxid: r.coinbaseTxid, address: r.address } : null;
 };
 
 export function useClaimCheck(txid: string | null, nonce: number): Live<ClaimResult> {
@@ -101,6 +102,23 @@ export function useClaimCheck(txid: string | null, nonce: number): Live<ClaimRes
       alive = false;
     };
   }, [txid, nonce]);
+  return live;
+}
+
+/** Where a spent coinbase went; runs only once a spend is confirmed by the live check. */
+export function useSpendDetails(spendTxid: string | null, coinbaseAddress: string | null): Live<SpendDetails> {
+  const [live, setLive] = useState<Live<SpendDetails>>({ state: "idle" });
+  useEffect(() => {
+    if (!spendTxid) return setLive({ state: "idle" });
+    let alive = true;
+    setLive({ state: "loading" });
+    spendDetails(spendTxid, coinbaseAddress, timedFetch)
+      .then((value) => alive && setLive({ state: "done", value }))
+      .catch((e: Error) => alive && setLive({ state: "error", message: e.message }));
+    return () => {
+      alive = false;
+    };
+  }, [spendTxid, coinbaseAddress]);
   return live;
 }
 

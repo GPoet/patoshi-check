@@ -97,6 +97,12 @@ For any coinbase output, the tool asks mempool.space, Blockstream and blockchain
 
 **Coins sent to an address are not movement.** Explorers show early coinbase outputs (which pay a raw public key) under a derived "1..." address. Anyone can send coins to that address, and people do, especially to the genesis address. Those are new deposits. Only a spend of the original coinbase output means the early coins moved.
 
+## Where moved coins went
+
+When a Patoshi coin has been spent, the tool shows when it moved (the timestamp of the block that confirmed the spend), how long after it was mined, and every output of the spending transaction with its amount and address. Those outputs come from the transaction's raw bytes, checked against its ID in your browser.
+
+Bitcoin addresses do not carry names. An output is named only when the recipient is publicly documented, with a link to the source. Today that is one transaction: block 9's reward, which Satoshi sent to Hal Finney on January 12, 2009 ([source](https://en.wikipedia.org/wiki/Hal_Finney_(computer_scientist))). Every other recipient is shown as an unknown address. Coins sent back to the address the block reward paid are marked as change.
+
 ## Sources
 
 - Sergio Demian Lerner, [The Well Deserved Fortune of Satoshi Nakamoto](https://bitslog.com/2013/04/17/the-well-deserved-fortune-of-satoshi-nakamoto/) (2013)

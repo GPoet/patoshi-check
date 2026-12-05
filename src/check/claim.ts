@@ -13,6 +13,8 @@ export interface PatoshiRef {
   attributed: boolean;
   confidence: string;
   coinbaseTxid: string;
+  /** Display address the coinbase paid, used to spot change. */
+  address?: string;
 }
 
 /** Resolves a coinbase txid to its row in the verified Patoshi dataset, or null. */
@@ -33,7 +35,8 @@ export interface ClaimResult {
 /** Sources that serve raw transaction bytes (Esplora API). */
 const TX_SOURCES = SOURCES.filter((s) => s.kind === "esplora");
 
-async function fetchVerifiedTx(txid: string, fetchFn: FetchLike) {
+/** Raw tx from the first source whose bytes hash to `txid`. */
+export async function fetchVerifiedTx(txid: string, fetchFn: FetchLike) {
   const errors: string[] = [];
   for (const src of TX_SOURCES) {
     try {

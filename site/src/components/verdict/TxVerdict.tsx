@@ -2,13 +2,23 @@ import { useEffect, useState } from "react";
 import { RotateCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fmtInt } from "@/lib/format";
-import { useClaimCheck } from "@/lib/resolve";
+import { useClaimCheck, useSpendDetails } from "@/lib/resolve";
+import { describeSpend } from "@core/check/spend-details";
+import { rowAt } from "@/lib/data";
+import { WhereItWent } from "./WhereItWent";
 import { Body, Eyebrow, HashFact, VerdictLine } from "./shared";
 
 export function TxVerdict({ txid, onPick, onHeights }: { txid: string; onPick: (h: number) => void; onHeights: (h: number[]) => void }) {
   const [nonce, setNonce] = useState(0);
   const live = useClaimCheck(txid, nonce);
   const r = live.state === "done" ? live.value : null;
+  const first = r?.status === "spends-patoshi" ? r.patoshiInputs[0] : null;
+  const details = useSpendDetails(first ? txid : null, first?.address ?? null);
+  const [minedTime, setMinedTime] = useState<number | null>(null);
+  useEffect(() => {
+    if (first) void rowAt(first.height).then((row) => setMinedTime(row?.time ?? null));
+  }, [first?.height]); // eslint-disable-line react-hooks/exhaustive-deps
+  const d = details.state === "done" && minedTime !== null ? describeSpend(details.value, minedTime) : null;
 
   // ring the Patoshi blocks this transaction spends on the plot
   const spentHeights = r?.status === "spends-patoshi" ? r.patoshiInputs.map((i) => i.height).join(",") : "";
@@ -42,15 +52,17 @@ export function TxVerdict({ txid, onPick, onHeights }: { txid: string; onPick: (
     const allAgree = r.patoshiInputs.every((i) => i.verdict.status === "spent" && i.verdict.spend?.txid === txid);
     content = (
       <>
-        <VerdictLine state={allAgree ? "moved" : "unverified"}>{allAgree ? "Spends Patoshi coins." : "Could not verify."}</VerdictLine>
+        <VerdictLine state={allAgree ? "moved" : "unverified"}>{allAgree ? (d ? `Moved Patoshi coins to ${d.to}.` : "Spends Patoshi coins.") : "Could not verify."}</VerdictLine>
         <Body>
           {r.inputCount === 1
             ? "Its only input spends the reward of a Patoshi block."
             : `${fmtInt(heights.length)} of its ${fmtInt(r.inputCount)} inputs spend rewards from Patoshi blocks.`}{" "}
           {allAgree
-            ? confirmedAt
-              ? `Confirmed in block ${fmtInt(confirmedAt)}.`
-              : "Not yet confirmed in a block."
+            ? d?.when
+              ? `Moved on ${d.when}${heights.length === 1 ? `, ${d.after}` : ""}${confirmedAt ? `, in block ${fmtInt(confirmedAt)}` : ""}.`
+              : confirmedAt
+                ? `Confirmed in block ${fmtInt(confirmedAt)}.`
+                : "Not yet confirmed in a block."
             : "Our data sources don't agree on this yet. Please check back in a few minutes."}
         </Body>
         <ul className="mt-4 divide-y border-y">
@@ -71,6 +83,7 @@ export function TxVerdict({ txid, onPick, onHeights }: { txid: string; onPick: (
     <div aria-live="polite" aria-busy={live.state === "loading"}>
       <Eyebrow>Transaction</Eyebrow>
       {live.state === "loading" || live.state === "idle" ? <VerdictLine state="neutral" loading /> : content}
+      {details.state === "done" && <WhereItWent details={details.value} />}
       <dl className="mt-6 border-t pt-2">
         <HashFact label="Transaction" value={txid} href={`https://mempool.space/tx/${txid}`} />
       </dl>
