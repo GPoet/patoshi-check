@@ -1,0 +1,81 @@
+import { classify, PARAMS, type ClassifyInput, type Params, type Tier } from "./classify.js";
+
+/**
+ * Parameter variants used to score how robust each block's attribution is.
+ * Each varies one knob in both directions around the default.
+ */
+export const SENSITIVITY_GRID: Partial<Params>[] = [
+  {},
+  { minTrackLength: 8 },
+  { minTrackLength: 25 },
+  { minRatePerHeight: 1.0 },
+  { minRatePerHeight: 2.0 },
+  { tolRel: 0.5 },
+  { tolRel: 1.0 },
+  { tolAbs: 6 },
+  { tolAbs: 20 },
+  { maxGapHeights: 30 },
+  { maxGapHeights: 120 },
+  { maxBracketSpan: 4 },
+  { maxBracketSpan: 16 },
+  { shortTrackMinDensity: 0.35 },
+  { shortTrackMinDensity: 0.7 },
+  { axis: "height" },
+];
+
+export type Confidence = "high" | "medium" | "low" | "borderline";
+
+export interface DatasetBlock extends ClassifyInput {
+  hash: string;
+  time: number;
+  coinbaseTxid: string;
+  valueSats: number;
+  pubkey: string | null;
+  displayAddress: string | null;
+}
+
+export interface DatasetRow extends DatasetBlock {
+  tier: Tier;
+  trackId: number | null;
+  /** Share of SENSITIVITY_GRID variants that attribute this block (tier A or B). */
+  stability: number;
+  attributed: boolean;
+  confidence: Confidence;
+}
+
+const attributedTier = (t: Tier) => t === "A" || t === "B";
+
+export function confidenceOf(tier: Tier, stability: number): Confidence | null {
+  if (attributedTier(tier)) {
+    if (tier === "A" && stability === 1) return "high";
+    if (stability >= 0.75) return "medium";
+    return "low";
+  }
+  return stability > 0 ? "borderline" : null;
+}
+
+/**
+ * Classifies blocks 1..n (genesis excluded: its output is unspendable and it
+ * predates any ExtraNonce pattern) and returns every block that is attributed
+ * under the default parameters or under at least one variant.
+ */
+export function buildDataset(blocks: DatasetBlock[]): DatasetRow[] {
+  const input = blocks.filter((b) => b.height > 0);
+  const runs = SENSITIVITY_GRID.map((v) => classify(input, { ...PARAMS, ...v }));
+  const base = runs[0];
+  const rows: DatasetRow[] = [];
+  input.forEach((b, i) => {
+    const stability = runs.filter((r) => attributedTier(r[i].tier)).length / runs.length;
+    const confidence = confidenceOf(base[i].tier, stability);
+    if (confidence === null) return;
+    rows.push({
+      ...b,
+      tier: base[i].tier,
+      trackId: base[i].trackId,
+      stability,
+      attributed: attributedTier(base[i].tier),
+      confidence,
+    });
+  });
+  return rows;
+}
