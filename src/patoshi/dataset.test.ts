@@ -25,13 +25,20 @@ function chain(n = 600): DatasetBlock[] {
 }
 
 describe("confidenceOf", () => {
-  it("grades by tier and stability", () => {
+  it("grades by tier and stability; low stability is never counted", () => {
     expect(confidenceOf("A", 1)).toBe("high");
     expect(confidenceOf("A", 0.8)).toBe("medium");
+    expect(confidenceOf("A", 0.75)).toBe("medium");
+    expect(confidenceOf("A", 0.7)).toBe("borderline");
     expect(confidenceOf("B", 1)).toBe("borderline");
-    expect(confidenceOf("A", 0.5)).toBe("low");
     expect(confidenceOf("nonce-only", 0.1)).toBe("borderline");
     expect(confidenceOf("none", 0)).toBeNull();
+  });
+
+  it("only attributes tier A blocks stable in at least 75% of variants", () => {
+    const rows = buildDataset(chain());
+    expect(rows.every((r) => r.attributed === (r.tier === "A" && r.stability >= 0.75))).toBe(true);
+    expect(rows.every((r) => r.attributed === (r.confidence === "high" || r.confidence === "medium"))).toBe(true);
   });
 });
 

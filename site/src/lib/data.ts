@@ -11,6 +11,16 @@ export const PLOT_BORDERLINE = 1;
 export const PLOT_PATOSHI = 2;
 
 export type Confidence = "high" | "medium" | "low" | "borderline";
+
+/** Number of classifier variants behind each stability score (from the build). */
+export const DEFAULT_CHECKS = 20;
+
+export const CONFIDENCE_LABEL: Record<Confidence, string> = { high: "High", medium: "Medium", low: "Unconfirmed", borderline: "Unconfirmed" };
+
+/** "same result in 19 of 20 checks" */
+export function checksText(stabilityPct: number, total: number): string {
+  return `same result in ${Math.round((stabilityPct / 100) * total)} of ${total} checks`;
+}
 const CONFIDENCE: Confidence[] = ["high", "medium", "low", "borderline"];
 
 export interface BlockRow {
@@ -29,6 +39,7 @@ export interface Summary {
   counts: { attributed: number; borderline: number; high?: number; medium?: number; low?: number };
   btc: { attributed: number };
   csvSha256?: string;
+  sensitivityGrid?: unknown[];
   builtAt?: string;
   dev: boolean;
 }

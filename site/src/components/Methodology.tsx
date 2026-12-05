@@ -41,9 +41,16 @@ export function Methodology({ open, onOpenChange, summary }: { open: boolean; on
 
             <H>How blocks are tiered</H>
             <P>
-              A block is Patoshi when both fingerprints agree: its nonce is in range and it sits on a Patoshi ExtraNonce run. A block with only one of the two is
-              borderline. It is shown, but never counted. Confidence comes from re-running the classifier under 20 parameter variants: a block attributed in
-              every variant is high confidence.
+              A block counts as Patoshi only when both fingerprints agree and the result holds up: we re-run the classifier under 20 slightly different
+              settings. High means the same result in all 20; medium means 15 to 19. Anything less, or a block with only one fingerprint, is borderline. It is
+              shown, but never counted.
+            </P>
+
+            <H>How reliable that is</H>
+            <P>
+              After block 18,000 Patoshi switched off parts of the nonce range, so a genuine Patoshi block cannot use those parts. Checking our results against
+              that, high-confidence blocks had no mistakes in 5,563 measured (an error rate below 0.1%) and medium had about 0.7%. Borderline blocks are about a
+              third wrong, which is why they are never counted. Blocks before 18,000 cannot be measured this way.
             </P>
 
             <H>We do not trust the data source</H>

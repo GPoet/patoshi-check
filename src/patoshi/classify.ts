@@ -236,6 +236,18 @@ export function classify(blocks: ClassifyInput[], p = PARAMS): Classified[] {
     for (const pr of profiles) if (h >= pr.h0 - p.eraWindowHeights && h <= pr.h1 + p.eraWindowHeights) pr.active.forEach((x) => out.add(x));
     return out;
   };
+  // Short tracks are too small to profile themselves: hold them to the
+  // subranges active in their era, as learned from confident tracks nearby.
+  const holdToEra = (t: Track) => {
+    if (activeOf.get(t)) return;
+    const era = eraActive(blocks[t.members[0]].height);
+    if (era.size === 0) return;
+    for (const i of t.members) if (!era.has(nonceSubrange(blocks[i].nonceLsb))) demoted.add(i);
+    t.members = t.members.filter((i) => !demoted.has(i));
+    activeOf.set(t, era);
+  };
+  tracks.forEach(holdToEra);
+
   const taken = new Set([...tracks.flatMap((t) => t.members), ...explainedElsewhere, ...demoted]);
   const p2: Params = { ...p, maxGapHeights: p.pass2MaxGapHeights, minTrackLength: p.pass2MinTrackLength, firstLinkMaxSpan: p.pass2MaxGapHeights };
   const pass2 = buildTracks(blocks, p2, (b, i) => !taken.has(i) && eraActive(b.height).has(nonceSubrange(b.nonceLsb)))
@@ -243,6 +255,7 @@ export function classify(blocks: ClassifyInput[], p = PARAMS): Classified[] {
     .map((t) => ({ ...t, id: 100_000 + t.id }));
   for (const t of pass2) {
     activeOf.set(t, activeSubranges(blocks, t.members, p));
+    holdToEra(t);
     tracks.push(t);
   }
 

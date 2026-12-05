@@ -3,7 +3,7 @@ import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { checkOutput, type Verdict } from "@core/check/outspend";
-import { loadShard, PLOT_BORDERLINE, PLOT_OTHER, PLOT_PATOSHI, SHARD_SIZE, type BlockRow, type Plot } from "@/lib/data";
+import { CONFIDENCE_LABEL, DEFAULT_CHECKS, loadShard, PLOT_BORDERLINE, PLOT_OTHER, PLOT_PATOSHI, SHARD_SIZE, type BlockRow, type Plot } from "@/lib/data";
 import { fmtBtc, fmtDate, fmtInt, middle } from "@/lib/format";
 import { TierDot } from "@/components/plot/FingerprintPlot";
 import { cn } from "@/lib/utils";
@@ -23,9 +23,10 @@ interface Props {
   onPick: (h: number) => void;
   onHover: (h: number | null) => void;
   stickyTop: number;
+  checks?: number;
 }
 
-export function BlockTable({ plot, window: win, onResetWindow, selected, scrollTo, onPick, onHover, stickyTop }: Props) {
+export function BlockTable({ plot, window: win, onResetWindow, selected, scrollTo, onPick, onHover, stickyTop, checks = DEFAULT_CHECKS }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [rows, setRows] = useState<Map<number, BlockRow>>(new Map());
   const [live, setLive] = useState<Map<number, Verdict | "loading">>(new Map());
@@ -137,7 +138,7 @@ export function BlockTable({ plot, window: win, onResetWindow, selected, scrollT
                 >
                   <span role="cell" className="t-data">{fmtInt(h)}</span>
                   <span role="cell"><TierDot tier={tier} /></span>
-                  <span role="cell" className="t-data max-lg:hidden">{r ? `${r.confidence === "borderline" ? "Unconfirmed" : r.confidence[0].toUpperCase() + r.confidence.slice(1)} · ${r.stability}%` : <Muted />}</span>
+                  <span role="cell" className="t-data max-lg:hidden">{r ? `${CONFIDENCE_LABEL[r.confidence]} · ${Math.round((r.stability / 100) * checks)}/${checks}` : <Muted />}</span>
                   <span role="cell" className="t-data text-right">{r ? fmtBtc(r.valueSats) : <Muted />}</span>
                   <span role="cell" className="t-hash truncate max-lg:hidden">{r?.address ? middle(r.address, 8, 6) : <Muted />}</span>
                   <span role="cell" className="t-hash truncate max-lg:hidden">{r ? middle(r.coinbaseTxid, 8, 6) : <Muted />}</span>

@@ -43,17 +43,27 @@ Lerner never published code or a block list, so we wrote our own and publish it 
 
 | Label | Meaning | Counted as Patoshi? |
 |---|---|---|
-| A, high | Both fingerprints, stable under every parameter variant | Yes |
-| A, medium / low | Both fingerprints, but some parameter variants disagree | Yes, with the confidence shown |
-| Borderline | Nonce in range but no run confirms it, or on a run with the nonce outside the range | No |
+| High | Both fingerprints, same result in 20 of 20 classifier variants | Yes |
+| Medium | Both fingerprints, same result in 15 to 19 of 20 variants | Yes |
+| Borderline | Fewer than 15 of 20 variants agree, or only one fingerprint | No, shown only |
 | None | Neither fingerprint | No |
 
-**Stability.** We classify the whole chain under 20 parameter variants, nudging each setting up and down. A block's stability is the share of variants that attribute it.
+**What the variants are.** We classify the whole chain under 20 parameter variants, nudging each setting up and down. The count says how often a block's attribution survives. It is not a probability by itself, so we measured the error rate of each level directly.
+
+**How reliable each level is.** After block 18,000 Patoshi switched off nonce subranges one by one (49-58 first, then 39-48, then 29-38). A genuine Patoshi block cannot have its nonce in a switched-off subrange, so attributed blocks that do are known mistakes. Correcting for the share of mistakes that would land in a still-active subrange, the measured error rates for blocks after 18,400 are:
+
+| Level | Blocks measured | In a switched-off subrange | Estimated error rate |
+|---|---|---|---|
+| High | 5,563 | 0 | below 0.1% |
+| Medium | 2,186 | 8 | about 0.7% |
+| Borderline | 2,648 | 554 | about 37% |
+
+Borderline blocks are a mix: roughly two thirds are probably genuine Patoshi blocks we could not confirm, and one third are other miners. That is why they are shown but never counted. Blocks before 18,400 cannot be measured this way, because all five subranges were in use; there we rely on Lerner's count and on known blocks.
 
 ## How we checked the classifier
 
-- **Lerner's count.** Lerner re-mined the first 13,200 blocks and found 10,025 Patoshi blocks. We find 10,020.
-- **Lerner's totals.** Lerner estimates about 22,000 blocks and about 1.1 million BTC. We attribute 21,625 blocks and 1,081,252 BTC (17,854 blocks and 892,702 BTC at high confidence). The last attributed block is 54,264.
+- **Lerner's count.** Lerner re-mined the first 13,200 blocks and found 10,025 Patoshi blocks. We find 10,008.
+- **Lerner's totals.** Lerner estimates about 22,000 blocks and about 1.1 million BTC. We attribute 21,403 blocks and 1,070,152 BTC (17,854 blocks and 892,702 BTC at high confidence). The last attributed block is 54,254.
 - **Known blocks.** Block 9 is attributed: its coinbase is the coin Satoshi sent to Hal Finney in block 170. Block 78, which Hal Finney said he mined himself, is not.
 - **Chance check.** Blocks with an in-range nonce that no run confirms should match the number expected from other miners by chance. We measure that number from the switched-off subranges and from blocks outside the range.
 
@@ -62,10 +72,10 @@ Lerner never published code or a block list, so we wrote our own and publish it 
 | | |
 |---|---|
 | Blocks verified | 0 to 69,999 |
-| Patoshi blocks attributed | 21,625 (high 17,854, medium 3,550, low 221) |
-| BTC attributed | 1,081,252.49 |
-| Borderline blocks (shown, not counted) | 3,198 |
-| Last attributed block | 54,264 |
+| Patoshi blocks attributed | 21,403 (high 17,854, medium 3,549) |
+| BTC attributed | 1,070,152.49 |
+| Borderline blocks (shown, not counted) | 3,165 |
+| Last attributed block | 54,254 |
 
 The full list is in `dataset/patoshi-blocks.csv`, with its SHA-256 in `dataset/SHA256SUMS`.
 

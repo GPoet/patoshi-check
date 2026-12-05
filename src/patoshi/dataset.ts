@@ -27,7 +27,7 @@ export const SENSITIVITY_GRID: Partial<Params>[] = [
   { pass2MaxGapHeights: 480 },
 ];
 
-export type Confidence = "high" | "medium" | "low" | "borderline";
+export type Confidence = "high" | "medium" | "borderline";
 
 export interface DatasetBlock extends ClassifyInput {
   hash: string;
@@ -47,20 +47,21 @@ export interface DatasetRow extends DatasetBlock {
   confidence: Confidence;
 }
 
+/** A tier A block must hold in at least this share of variants to be counted. */
+export const MIN_STABILITY = 0.75;
+
 /**
- * Only tier A (both signals) is attributed. Tier B (on a Patoshi line but the
- * nonce is outside the range) has no rate or nonce check behind it, so it is
- * published as borderline: shown, never counted as Satoshi's.
+ * Attributed: tier A (both signals) AND stable in at least MIN_STABILITY of the
+ * variants. Measured error rates (METHODOLOGY.md) put less stable blocks near a
+ * coin flip, so they are published as borderline: shown, never counted.
+ * Tier B (on a line, nonce outside the range) is always borderline.
  */
+const isAttributed = (t: Tier, stability: number) => t === "A" && stability >= MIN_STABILITY;
 const attributedTier = (t: Tier) => t === "A";
 
 export function confidenceOf(tier: Tier, stability: number): Confidence | null {
-  if (attributedTier(tier)) {
-    if (stability === 1) return "high";
-    if (stability >= 0.75) return "medium";
-    return "low";
-  }
-  if (tier === "B") return "borderline";
+  if (isAttributed(tier, stability)) return stability === 1 ? "high" : "medium";
+  if (tier === "A" || tier === "B") return "borderline";
   return stability > 0 ? "borderline" : null;
 }
 
@@ -83,7 +84,7 @@ export function buildDataset(blocks: DatasetBlock[]): DatasetRow[] {
       tier: base[i].tier,
       trackId: base[i].trackId,
       stability,
-      attributed: attributedTier(base[i].tier),
+      attributed: isAttributed(base[i].tier, stability),
       confidence,
     });
   });

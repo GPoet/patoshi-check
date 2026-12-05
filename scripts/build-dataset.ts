@@ -78,7 +78,6 @@ async function main() {
       attributed: attributed.length,
       high: by("high").length,
       medium: by("medium").length,
-      low: by("low").length,
       borderline: by("borderline").length,
     },
     btc: { attributed: btc(attributed), high: btc(by("high")) },

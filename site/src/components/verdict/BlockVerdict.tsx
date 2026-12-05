@@ -2,13 +2,12 @@ import { useState } from "react";
 import { LinkIcon, RotateCwIcon, TableIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { BlockRow } from "@/lib/data";
-import { PLOT_BORDERLINE, PLOT_OTHER, PLOT_PATOSHI } from "@/lib/data";
+import { checksText, CONFIDENCE_LABEL, DEFAULT_CHECKS, PLOT_BORDERLINE, PLOT_OTHER, PLOT_PATOSHI } from "@/lib/data";
 import { fmtBtc, fmtDate, fmtInt } from "@/lib/format";
 import { useOutputCheck } from "@/lib/resolve";
 import { TierDot } from "@/components/plot/FingerprintPlot";
 import { Body, Eyebrow, Fact, HashFact, Sources, VerdictLine } from "./shared";
 
-const CONFIDENCE_LABEL = { high: "High", medium: "Medium", low: "Low", borderline: "Unconfirmed" } as const;
 
 interface Props {
   height: number;
@@ -17,10 +16,11 @@ interface Props {
   genesis: boolean;
   maxHeight: number;
   via?: "coinbase";
+  checks?: number;
   onShowInTable: (h: number) => void;
 }
 
-export function BlockVerdict({ height, row, outOfRange, genesis, maxHeight, via, onShowInTable }: Props) {
+export function BlockVerdict({ height, row, outOfRange, genesis, maxHeight, via, checks = DEFAULT_CHECKS, onShowInTable }: Props) {
   const [nonce, setNonce] = useState(0);
   const [copied, setCopied] = useState(false);
   const live = useOutputCheck(row, genesis, nonce);
@@ -119,7 +119,7 @@ export function BlockVerdict({ height, row, outOfRange, genesis, maxHeight, via,
         </Fact>
         <Fact label="Confidence">
           <span className="t-data">
-            {CONFIDENCE_LABEL[row.confidence]} · {row.stability}% stable
+            {CONFIDENCE_LABEL[row.confidence]} · {checksText(row.stability, checks)}
           </span>
         </Fact>
         <Fact label="Reward">

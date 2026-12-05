@@ -179,6 +179,7 @@ export default function App() {
             onPick={pick}
             onHover={setHover}
             stickyTop={HEADER_H}
+            checks={summary?.sensitivityGrid?.length}
           />
         )}
       </main>
@@ -232,6 +233,7 @@ function Rail({
           genesis={result.genesis}
           maxHeight={max}
           via={result.via}
+          checks={summary.sensitivityGrid?.length}
           onShowInTable={onShowInTable}
         />
       );

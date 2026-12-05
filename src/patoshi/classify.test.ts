@@ -147,6 +147,26 @@ describe("classify", () => {
     expect(sparse.every((r) => r.tier === "A")).toBe(true);
   });
 
+  it("checks short tracks against the subranges active in their era", () => {
+    const blocks: ClassifyInput[] = [];
+    let en = 0;
+    for (let h = 1; h <= 600; h++) {
+      if (h <= 300) {
+        // long dense track: era uses only [0..9] and [19..28]
+        en += 6;
+        blocks.push({ height: h, nonceLsb: h % 2 ? 3 : 25, extraNonce: en, time: h * 600 });
+      } else if (h >= 400 && h < 412) {
+        // short dense track (12 blocks); block 405 uses a switched-off subrange
+        blocks.push({ height: h, nonceLsb: h === 405 ? 50 : h % 2 ? 3 : 25, extraNonce: 10 + (h - 400) * 6, time: h * 600 });
+      } else {
+        blocks.push({ height: h, nonceLsb: 200, extraNonce: 9000 + h, time: h * 600 });
+      }
+    }
+    const res = classify(blocks);
+    expect(res.find((r) => r.height === 405)?.tier).not.toBe("A");
+    expect(res.filter((r) => r.height >= 400 && r.height < 412 && r.height !== 405).every((r) => r.tier === "A")).toBe(true);
+  });
+
   it("keeps output aligned with input order and length", () => {
     const input = synthetic(100);
     expect(classify(input).map((r) => r.height)).toEqual(input.map((b) => b.height));
