@@ -42,15 +42,15 @@ export function Methodology({ open, onOpenChange, summary }: { open: boolean; on
             <H>How blocks are tiered</H>
             <P>
               A block counts as Patoshi only when both fingerprints agree and the result holds up: we re-run the classifier under 20 slightly different
-              settings. High means the same result in all 20; medium means 15 to 19. Anything less, or a block with only one fingerprint, is borderline. It is
+              settings. High means the same result in all 20; medium means 19. Anything less, or a block with only one fingerprint, is borderline. It is
               shown, but never counted.
             </P>
 
             <H>How reliable that is</H>
             <P>
-              After block 18,000 Patoshi switched off parts of the nonce range, so a genuine Patoshi block cannot use those parts. Checking our results against
-              that, high-confidence blocks had no mistakes in 5,563 measured (an error rate below 0.1%) and medium had about 0.7%. Borderline blocks are about a
-              third wrong, which is why they are never counted. Blocks before 18,000 cannot be measured this way.
+              Satoshi's coins almost never moved, while other early miners' coins mostly did. So a spent coin among our attributed blocks is a sign of a
+              mistake. Measured that way, high-confidence blocks are at most 0.3% wrong and medium about 1.4%. A second check, based on the parts of the nonce
+              range Patoshi switched off after block 18,000, agrees. Borderline blocks are mostly other miners, which is why they are never counted.
             </P>
 
             <H>We do not trust the data source</H>

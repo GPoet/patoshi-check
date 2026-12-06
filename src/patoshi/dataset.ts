@@ -47,13 +47,17 @@ export interface DatasetRow extends DatasetBlock {
   confidence: Confidence;
 }
 
-/** A tier A block must hold in at least this share of variants to be counted. */
-export const MIN_STABILITY = 0.75;
+/**
+ * A tier A block must hold in at least this share of variants to be counted.
+ * Calibrated on coins already spent (real Patoshi coins almost never move):
+ * 19/20 keeps the estimated error near 1%; 15-17/20 was 15-30% other miners.
+ */
+export const MIN_STABILITY = 0.95;
 
 /**
  * Attributed: tier A (both signals) AND stable in at least MIN_STABILITY of the
- * variants. Measured error rates (METHODOLOGY.md) put less stable blocks near a
- * coin flip, so they are published as borderline: shown, never counted.
+ * variants (19 of 20). Less stable blocks are published as borderline: shown,
+ * never counted. Error rates per level are measured in METHODOLOGY.md.
  * Tier B (on a line, nonce outside the range) is always borderline.
  */
 const isAttributed = (t: Tier, stability: number) => t === "A" && stability >= MIN_STABILITY;

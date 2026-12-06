@@ -7,21 +7,21 @@
   },
   "verification": "Every header: genesis link, prev-hash linkage, difficulty retargets and proof of work recomputed locally. Every coinbase: txid matched to the header merkle root.",
   "counts": {
-    "attributed": 21403,
+    "attributed": 20165,
     "high": 17854,
-    "medium": 3549,
-    "borderline": 3165
+    "medium": 2311,
+    "borderline": 4403
   },
   "btc": {
-    "attributed": 1070152.49,
+    "attributed": 1008252.27,
     "high": 892702.27
   },
-  "lastAttributedHeight": 54254,
+  "lastAttributedHeight": 54042,
   "benchmark": {
     "heightBelow": 13200,
     "patoshiBlocks": 10025,
     "source": "https://bitslog.com/2020/08/22/the-patoshi-mining-machine/",
-    "ours": 10008
+    "ours": 9814
   },
   "chanceCalibration": {
     "nonceOnly": 10233,
@@ -107,5 +107,5 @@
       "pass2MaxGapHeights": 480
     }
   ],
-  "csvSha256": "c7a6cece3f043db89925a46676f41405e7b6f70769e271e62b41906a36255f92"
+  "csvSha256": "226185b6b2783453a8885ae8c7944b3f41106891a9a77e2de60facd403c0be3f"
 }

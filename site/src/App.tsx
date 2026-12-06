@@ -19,6 +19,7 @@ import { parseQuery } from "@core/check/query";
 import { loadPlot, loadSummary, PLOT_BORDERLINE, PLOT_OTHER, PLOT_PATOSHI, type Plot, type Summary } from "@/lib/data";
 import { resolveLocal, type Result } from "@/lib/resolve";
 import { fmtInt, middle } from "@/lib/format";
+import { minutesAgo, useWatcherStatus } from "@/lib/watcher";
 
 const HEADER_H = 72;
 
@@ -43,6 +44,7 @@ export default function App() {
   const [visible, setVisible] = useState(() => new Set([PLOT_PATOSHI, PLOT_BORDERLINE, PLOT_OTHER]));
   const [hover, setHover] = useState<number | null>(null);
   const [methodOpen, setMethodOpen] = useState(() => location.hash === "#methodology");
+  const watcher = useWatcherStatus();
   const [txHeights, setTxHeights] = useState<number[]>([]);
   const [tableTarget, setTableTarget] = useState<{ height: number; nonce: number } | null>(null);
   const showInTable = useCallback((h: number) => setTableTarget((t) => ({ height: h, nonce: (t?.nonce ?? 0) + 1 })), []);
@@ -193,6 +195,11 @@ export default function App() {
             </span>
           )}
           <span>Blocks 0 to {fmtInt(summary.verifiedRange.to)}, verified</span>
+          {watcher && (
+            <a href="https://github.com/GPoet/patoshi-check/tree/status" target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">
+              Watching new blocks · last checked block {fmtInt(watcher.checkedHeight)}, {minutesAgo(watcher.checkedAt)}
+            </a>
+          )}
           <span>Live status from mempool.space, Blockstream and blockchain.com, queried from your browser</span>
           <button className="underline underline-offset-4" onClick={() => setMethodOpen(true)}>
             How attribution works
