@@ -1,7 +1,7 @@
 {
-  "checkedHeight": 979014,
-  "checkedHash": "0000000000000000000115046296166dc8fb818b3c87176959351bf84ce8e303",
-  "checkedAt": "2026-12-06T18:59:53.015Z",
+  "checkedHeight": 979044,
+  "checkedHash": "00000000000000000001eaf403701a8939c8f36c1ccc0c81b066ec6ed692ca7b",
+  "checkedAt": "2026-12-07T01:01:36.773Z",
   "baselineHeight": 978894,
   "spentAtBaseline": 1926,
   "disputedAtBaseline": 0,
@@ -18,6 +18,13 @@
       "blockHash": "000000000000000000016f4c821d36f0a216dfe957fa4c27c624956cd3de598b",
       "txid": "8afd9ad42e196c33520b757fb41e3995fbfbfd44fe2ef00db29565bb3ff4d4c7",
       "patoshiHeight": 33183,
+      "attributed": false
+    },
+    {
+      "blockHeight": 979016,
+      "blockHash": "00000000000000000001cdb69227bafc600399b9db8600a0ff48f83f715455f4",
+      "txid": "6e6f2366c33c8041abe1faf01d68a11aeaee66357d9f3f1d54c993ae474e9634",
+      "patoshiHeight": 30653,
       "attributed": false
     }
   ]
