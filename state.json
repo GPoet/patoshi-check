@@ -1,6 +1,6 @@
 {
-  "height": 979074,
-  "hash": "000000000000000000007a227f8fab56093383d45ed3ccb0ebfe67d1ad6176af",
+  "height": 979104,
+  "hash": "00000000000000000001e3c51ea21bd02d3a7a655281acdb70068c15d5aa42d8",
   "events": [
     {
       "blockHeight": 978999,
@@ -29,7 +29,14 @@
       "txid": "2c0f4357cad5e7eb84ff7f4d5fb91a6a09ff5f4b1652a5c0ffcb65258cb53152",
       "patoshiHeight": 30852,
       "attributed": false
+    },
+    {
+      "blockHeight": 979093,
+      "blockHash": "00000000000000000001ee8ffdbcd24e449bcef554d00b937fe9f9843b045c94",
+      "txid": "4c1f7c4f1a2dcff0a5933e0d1356cc5f534dbcda61fe2279dd5a48dc8ccb7766",
+      "patoshiHeight": 30656,
+      "attributed": false
     }
   ],
-  "updatedAt": "2026-12-07T09:35:48.154Z"
+  "updatedAt": "2026-12-07T23:14:56.342Z"
 }
