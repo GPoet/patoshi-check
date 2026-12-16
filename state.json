@@ -1,6 +1,6 @@
 {
-  "height": 979464,
-  "hash": "0000000000000000000143088da9c092be7427ee89912b47f866c8f4398c4b06",
+  "height": 979494,
+  "hash": "000000000000000000000ae8923cec3eab5dfab0dec98ee857bc0630b7630e84",
   "events": [
     {
       "blockHeight": 978999,
@@ -66,5 +66,5 @@
       "attributed": false
     }
   ],
-  "updatedAt": "2026-12-15T13:27:18.734Z"
+  "updatedAt": "2026-12-16T06:44:46.286Z"
 }
